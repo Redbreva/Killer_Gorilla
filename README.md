@@ -18,6 +18,10 @@ A standalone native macOS recreation of the Acornsoft BBC Micro classic **Killer
   - **Keyboard**: `Arrows` / `WASD` walk & climb, `Space` / `Z` / `Shift` / `J` Jump, `P` / `Esc` Pause, `G` Display Mode, `M` Mute, `F` Fullscreen.
   - **PS5 DualSense / DualShock 4 & Xbox Wireless (Bluetooth)**: Stick or D-pad to move/climb; `Cross`/`A` or `Square`/`X` or `R1`/`RB` Jump; `Options`/`Menu` Pause; plus `CoreHaptics` rumble and dynamic DualSense lightbar feedback.
 
+## Download Prebuilt Release
+
+Download `Killer-Gorilla-v1.0-macOS-arm64.dmg` (or `.zip`) from [GitHub Releases](https://github.com/Redbreva/Killer_Gorilla/releases), open it, and drag **Killer Gorilla.app** to **Applications** (since it is ad-hoc signed, right-click → **Open** on first launch if Gatekeeper prompts).
+
 ## Building & Running
 
 ```zsh
