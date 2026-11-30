@@ -1,26 +1,46 @@
-# Killer Gorilla (macOS Native PBR Edition)
+# Killer Gorilla
 
-A standalone native macOS recreation of the Acornsoft BBC Micro classic **Killer Gorilla** (*Donkey Kong* arcade), built in Swift with **AppKit**, **Metal**, **AVAudioEngine**, **GameController**, and **CoreHaptics** — with zero external dependencies.
+A standalone native macOS arcade reimagining of the Acornsoft BBC Micro classic **Killer Gorilla** (*Donkey Kong* arcade), built in Swift with **AppKit**, **Metal**, **AVAudioEngine**, **GameController**, and **CoreHaptics** — with zero external dependencies.
 
-## Features
+![Title screen](docs/00_title.png)
+
+## Visual & Audio Presentation
+
+Rebuilt around an HDR Metal pipeline (`rgba16Float` scene buffer, 6-level Gaussian bloom, ACES filmic tone mapping) and high-resolution procedural Core Graphics vector art:
+
+- **Illustrated Procedural Characters & Props**: Sculpted anatomical Killer Gorilla poses (`idle`, `beatingChest`, `grabbingBarrel`, `throwingBarrel`, `falling`, `knockedOut`), detailed workman Hero (`walk`, `climb`, `jump`, two-handed `hammer` swing), Pauline + `"HELP!"` callouts, riveted Warren-truss steel I-beams, oak & plasma barrels, animated oil drum & foundry furnace flames, coiled springs, and golden structural rivets.
+- **Nocturnal Skyline & Dynamic Lighting**: Procedural metropolitan skyline, sweeping industrial searchlights, foundry catwalks, drifting embers, and up to 6 dynamic point lights illuminating the backdrop from flames, golden hammer swings, fireballs, and explosions.
+- **Three Display Modes** (`G` key or Display menu):
+  - **Modern HD** — HDR bloom, subtle edge chromatic aberration, vignette, and fine film grain
+  - **Arcade CRT** — barrel curvature, scanlines, RGB aperture grille mask, and phosphor glow
+  - **8-Colour Micro** — 320×256 ordered Bayer dithering into the authentic 8-colour BBC Micro primary palette
+- **Real-Time 48 kHz Chip Synthesiser**: Band-limited polyBLEP square and LFSR-noise voices with hall reverb, original arcade title theme, hammer power-up rhythm pulse, and authentic stage fanfares.
+
+| 25M Girder Site | 50M Conveyor Foundry |
+| --- | --- |
+| ![25M Girder Site](docs/02_girders.png) | ![50M Conveyor Foundry](docs/03_foundry.png) |
+
+| 75M Elevator Tower | 100M Rivet Summit |
+| --- | --- |
+| ![75M Elevator Tower](docs/04_elevators.png) | ![100M Rivet Summit](docs/05_rivets.png) |
+
+| Arcade CRT | 8-Colour Micro |
+| --- | --- |
+| ![Arcade CRT](docs/10_crt.png) | ![8-Colour Micro](docs/11_micro.png) |
+
+## Classic Arcade Gameplay (`KillerGorillaCore`)
 
 - **All 4 Classic Stages Cycling Across Endless Rounds**:
-  - **25m Girder Site**: Sloped riveted steel I-beams, broken & solid ladders, rolling oak barrels, blue plasma barrels igniting the Oil Drum into patrolling fireballs, 2 sledgehammer powerups, jump-over `+100` scoring.
-  - **50m Conveyor Foundry**: Alternating conveyor belts shifting both Hero and cement/pie tubs, central Oil Furnace, rhythmically retracting ladders.
-  - **75m Elevator Tower**: Vertical cable-driven elevators across open skyscraper shafts, bouncing springs arching across the upper span, bonus collectibles (Purse, Parasol, Hat).
-  - **100m Rivet Summit**: Pop all 8 gleaming Golden Rivets across 4 tower decks (`+100` each + open structural gaps) to collapse the tower and rescue Pauline.
-- **5-Pass Native Retina PBR Metal Engine**:
-  - `1800×1920` `rgba16Float` HDR offscreen pipeline up to 120 FPS with a `2048×2048` procedural Albedo + Sobel Tangent-Space Normal Map + Emissive/Shininess atlas (512×512 sculpted Gorilla poses, realistic multi-jointed workman Hero, oak barrels, living flame fireballs), nocturnal metropolitan construction skyline backdrop, up to 32 dynamic point lights, separable Gaussian HDR bloom, ACES filmic tone mapping, and 3 display modes (`G`): **Modern HD**, **Neo-Arcade CRT**, and **Ultra Crisp**.
-- **48 kHz Stereo BBC/Arcade Procedural Audio**:
-  - Footsteps, ladder clinks, jump pitch-sweeps, frantic hammer-smash rhythm loop, barrel/fireball smashes, spring boings, rivet pops, and stage fanfares.
-- **Full Multi-Device Controls**:
-  - **Mouse / Trackpad**: Guide Hero toward cursor horizontally and climb nearby ladders; Click = Jump.
-  - **Keyboard**: `Arrows` / `WASD` walk & climb, `Space` / `Z` / `Shift` / `J` Jump, `P` / `Esc` Pause, `G` Display Mode, `M` Mute, `F` Fullscreen.
-  - **PS5 DualSense / DualShock 4 & Xbox Wireless (Bluetooth)**: Stick or D-pad to move/climb; `Cross`/`A` or `Square`/`X` or `R1`/`RB` Jump; `Options`/`Menu` Pause; plus `CoreHaptics` rumble and dynamic DualSense lightbar feedback.
+  - **25M Girder Site**: Sloped steel I-beams, broken & solid ladders, rolling oak barrels, blue plasma barrels igniting the Oil Drum into patrolling fireballs, 2 sledgehammer powerups, and jump-over `+100` scoring.
+  - **50M Conveyor Foundry**: Reversing conveyor belts shifting both Hero and cement/pie tubs, central furnace, and rhythmically retracting ladders.
+  - **75M Elevator Tower**: Vertical cable-driven elevators across open skyscraper shafts, bouncing springs arching across the upper span, and bonus collectibles (Purse, Parasol, Hat).
+  - **100M Rivet Summit**: Pop all 8 Golden Rivets across 4 tower decks (`+100` each + open structural gaps) to collapse the tower and rescue Pauline.
 
-## Download Prebuilt Release
+## Controls
 
-Download `Killer-Gorilla-v1.0-macOS-arm64.dmg` (or `.zip`) from [GitHub Releases](https://github.com/Redbreva/Killer_Gorilla/releases), open it, and drag **Killer Gorilla.app** to **Applications** (since it is ad-hoc signed, right-click → **Open** on first launch if Gatekeeper prompts).
+- **Keyboard**: `Arrows` / `WASD` walk & climb, `Space` / `Z` / `Shift` / `J` jump, `P` / `Esc` pause, `G` cycle display mode, `M` mute, `F` fullscreen.
+- **Mouse / Trackpad**: Cursor guides Hero horizontally and climbs nearby ladders; Click = Jump (or select menu items).
+- **PS5 DualSense / DualShock 4 / Xbox Controller**: Stick or D-pad walk & climb, `Cross`/`A` / `Square`/`X` / `R1`/`RB` jump, `Options`/`Menu` pause, plus `CoreHaptics` rumble and DualSense lightbar status feedback.
 
 ## Building & Running
 
@@ -30,6 +50,14 @@ open "Killer Gorilla.app"
 ```
 
 ### Run Unit Tests
+
 ```zsh
 swift test
+```
+
+### Render Screenshots & Icon
+
+```zsh
+.build/release/KillerGorillaApp --snapshot snapshots
+.build/release/KillerGorillaApp --icon assets/AppIcon.png
 ```

@@ -1,86 +1,190 @@
 import AppKit
-import Foundation
+import MetalKit
 import KillerGorillaCore
-import Metal
 
-private func savePreviewPNG(_ cgImage: CGImage, to url: URL) throws {
-    let rep = NSBitmapImageRep(cgImage: cgImage)
-    guard let pngData = rep.representation(using: .png, properties: [:]) else {
-        throw NSError(domain: "KillerGorillaPreview", code: 1, userInfo: [NSLocalizedDescriptionKey: "Failed to encode PNG"])
+/// Metal view forwarding keyboard, mouse, and trackpad events to InputManager.
+final class GameView: MTKView {
+    weak var inputManager: InputManager?
+    var hideCursor = false {
+        didSet {
+            if hideCursor != oldValue { window?.invalidateCursorRects(for: self) }
+        }
     }
-    try pngData.write(to: url)
+    private let blankCursor: NSCursor = {
+        let img = NSImage(size: NSSize(width: 1, height: 1))
+        return NSCursor(image: img, hotSpot: .zero)
+    }()
+
+    override var acceptsFirstResponder: Bool { true }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: hideCursor ? blankCursor : .arrow)
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        for t in trackingAreas { removeTrackingArea(t) }
+        addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseMoved, .activeInKeyWindow, .inVisibleRect, .mouseEnteredAndExited,
+                                                               .cursorUpdate],
+                                       owner: self, userInfo: nil))
+    }
+
+    override func cursorUpdate(with event: NSEvent) {
+        if hideCursor { blankCursor.set() } else { NSCursor.arrow.set() }
+    }
+
+    override func keyDown(with event: NSEvent) {
+        if event.modifierFlags.contains(.command) { super.keyDown(with: event); return }
+        inputManager?.keyDown(event.keyCode, characters: event.isARepeat ? nil : event.charactersIgnoringModifiers)
+    }
+
+    override func keyUp(with event: NSEvent) { inputManager?.keyUp(event.keyCode) }
+    override func flagsChanged(with event: NSEvent) { inputManager?.flagsChanged(event.modifierFlags) }
+
+    private func point(_ e: NSEvent) -> CGPoint { convert(e.locationInWindow, from: nil) }
+
+    override func mouseMoved(with event: NSEvent) {
+        inputManager?.mouseMoved(to: point(event), delta: hypot(event.deltaX, event.deltaY))
+    }
+    override func mouseDragged(with event: NSEvent) { mouseMoved(with: event) }
+    override func rightMouseDragged(with event: NSEvent) { mouseMoved(with: event) }
+
+    override func mouseDown(with event: NSEvent) {
+        window?.makeFirstResponder(self)
+        let which = event.modifierFlags.contains(.control) ? 1 : 0
+        inputManager?.mouseMoved(to: point(event), delta: 10)
+        inputManager?.mouseButton(which, down: true)
+    }
+    override func mouseUp(with event: NSEvent) {
+        inputManager?.mouseButton(0, down: false)
+        inputManager?.mouseButton(1, down: false)
+    }
+    override func rightMouseDown(with event: NSEvent) {
+        window?.makeFirstResponder(self)
+        inputManager?.mouseMoved(to: point(event), delta: 10)
+        inputManager?.mouseButton(1, down: true)
+    }
+    override func rightMouseUp(with event: NSEvent) { inputManager?.mouseButton(1, down: false) }
 }
 
-@MainActor
-private func runPreviewExport(outputDir: String) -> Never {
-    guard let device = MTLCreateSystemDefaultDevice(),
-          let renderer = MetalRenderer(device: device, colorPixelFormat: .bgra8Unorm) else {
-        fputs("Failed to initialize Metal preview renderer\n", stderr)
-        exit(1)
+final class AppDelegate: NSObject, NSApplicationDelegate, MTKViewDelegate, GameSceneHost, NSWindowDelegate {
+    var window: NSWindow!
+    var view: GameView!
+    var renderer: Renderer!
+    var scene: GameScene!
+    let input = InputManager()
+    let audio = AudioEngine()
+    let frame = FrameData()
+    var lastTime = CACurrentMediaTime()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        guard let device = MTLCreateSystemDefaultDevice(), let r = Renderer(device: device) else {
+            let alert = NSAlert()
+            alert.messageText = "Killer Gorilla requires a Metal graphics device."
+            alert.runModal()
+            NSApp.terminate(nil)
+            return
+        }
+        renderer = r
+        buildMenu()
+
+        let screen = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let w = min(1440, screen.width * 0.9), h = min(900, screen.height * 0.9)
+        let rect = NSRect(x: screen.midX - w / 2, y: screen.midY - h / 2, width: w, height: h)
+        window = NSWindow(contentRect: rect, styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered,
+                          defer: false)
+        window.title = "KILLER GORILLA"
+        window.collectionBehavior = [.fullScreenPrimary]
+        window.contentMinSize = NSSize(width: 960, height: 640)
+        window.backgroundColor = .black
+        window.delegate = self
+        window.acceptsMouseMovedEvents = true
+
+        view = GameView(frame: NSRect(origin: .zero, size: rect.size), device: device)
+        view.colorPixelFormat = r.outputFormat
+        view.framebufferOnly = true
+        view.preferredFramesPerSecond = 120
+        view.delegate = self
+        view.inputManager = input
+        view.autoresizingMask = [.width, .height]
+        window.contentView = view
+        window.makeKeyAndOrderFront(nil)
+        window.makeFirstResponder(view)
+
+        scene = GameScene(renderer: r, audio: audio, input: input)
+        scene.host = self
+        audio.start()
+        NSApp.activate(ignoringOtherApps: true)
     }
 
-    let outURL = URL(fileURLWithPath: outputDir, isDirectory: true)
-    try? FileManager.default.createDirectory(at: outURL, withIntermediateDirectories: true)
-    let size = CGSize(width: 900, height: 960)
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
-    let titleEngine = GameEngine()
-    guard let titleImg = renderer.renderOffscreenImage(engine: titleEngine, time: 2.2, pixelSize: size) else {
-        exit(1)
+    func applicationDidResignActive(_ notification: Notification) {
+        scene?.pauseIfPlaying()
+        input.clearAll()
     }
 
-    let s1 = GameEngine()
-    s1.loadStageForTesting(.girders, round: 1)
-    s1.addPointsForTesting(3_400)
-    let g0 = s1.blueprint.girders[0]
-    let g1 = s1.blueprint.girders[1]
-    let g2 = s1.blueprint.girders[2]
-    let g3 = s1.blueprint.girders[3]
-    s1.setHeroForTesting(pos: Vec2(310, g1.y(atX: 310)))
-    s1.spawnTestBarrel(pos: Vec2(420, g1.y(atX: 420)), kind: .normal, dir: -1)
-    s1.spawnTestBarrel(pos: Vec2(240, g2.y(atX: 240)), kind: .blueFlaming, dir: 1)
-    s1.spawnTestBarrel(pos: Vec2(480, g3.y(atX: 480)), kind: .normal, dir: 1)
-    s1.spawnTestFireball(pos: Vec2(210, g0.y(atX: 210)), dirX: 1)
-    s1.update(dt: 1.0 / 60.0, input: PlayerInput(moveX: 1.0))
-    guard let stage1Img = renderer.renderOffscreenImage(engine: s1, time: 3.4, pixelSize: size) else {
-        exit(1)
+    private func buildMenu() {
+        let main = NSMenu()
+        let appItem = NSMenuItem()
+        main.addItem(appItem)
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "About Killer Gorilla", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Hide Killer Gorilla", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Quit Killer Gorilla", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appItem.submenu = appMenu
+
+        let viewItem = NSMenuItem()
+        main.addItem(viewItem)
+        let viewMenu = NSMenu(title: "View")
+        viewMenu.addItem(withTitle: "Next Display Mode", action: #selector(nextDisplayMode), keyEquivalent: "g")
+        let fs = viewMenu.addItem(withTitle: "Toggle Full Screen", action: #selector(toggleFullScreenMenu), keyEquivalent: "f")
+        fs.keyEquivalentModifierMask = [.command, .control]
+        viewMenu.addItem(withTitle: "Mute Sound", action: #selector(toggleMuteMenu), keyEquivalent: "m")
+        viewItem.submenu = viewMenu
+        NSApp.mainMenu = main
     }
 
-    let s4 = GameEngine()
-    s4.loadStageForTesting(.rivets, round: 1)
-    s4.addPointsForTesting(8_900)
-    s4.setHeroForTesting(pos: Vec2(224, 572))
-    s4.update(dt: 1.0 / 60.0)
-    s4.setHeroForTesting(pos: Vec2(496, 462))
-    s4.update(dt: 1.0 / 60.0)
-    s4.setHeroForTesting(pos: Vec2(310, 462))
-    s4.spawnTestFireball(pos: Vec2(160, 572), dirX: 1)
-    s4.spawnTestFireball(pos: Vec2(540, 352), dirX: -1)
-    s4.update(dt: 1.0 / 60.0, input: PlayerInput(moveX: 1.0))
-    guard let stage4Img = renderer.renderOffscreenImage(engine: s4, time: 4.1, pixelSize: size) else {
-        exit(1)
-    }
+    @objc func nextDisplayMode() { scene?.cycleDisplayMode() }
+    @objc func toggleFullScreenMenu() { toggleFullscreen() }
+    @objc func toggleMuteMenu() { scene?.toggleMute() }
 
-    do {
-        try savePreviewPNG(titleImg, to: outURL.appendingPathComponent("title.png"))
-        try savePreviewPNG(stage1Img, to: outURL.appendingPathComponent("stage1.png"))
-        try savePreviewPNG(stage4Img, to: outURL.appendingPathComponent("stage4.png"))
-        print("Exported Killer Gorilla GPU previews to \(outURL.path)")
-    } catch {
-        fputs("Failed writing previews: \(error)\n", stderr)
-        exit(1)
+    func toggleFullscreen() { window?.toggleFullScreen(nil) }
+    func quitApp() { NSApp.terminate(nil) }
+
+    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
+
+    func draw(in mtkView: MTKView) {
+        let now = CACurrentMediaTime()
+        let dt = now - lastTime
+        lastTime = now
+        scene.update(dt: dt, viewPoints: mtkView.bounds.size, pixelHeight: mtkView.drawableSize.height)
+        view.hideCursor = scene.engine.phase == .playing && !scene.engine.isPaused
+        scene.buildFrame(frame)
+        guard let drawable = mtkView.currentDrawable, let cb = renderer.queue.makeCommandBuffer() else { return }
+        renderer.render(frame, to: drawable.texture, commandBuffer: cb)
+        cb.present(drawable)
+        cb.commit()
     }
+}
+
+// MARK: - Entry Point
+
+let args = CommandLine.arguments
+if let i = args.firstIndex(of: "--icon"), i + 1 < args.count {
+    IconRenderer.write(to: args[i + 1])
+    exit(0)
+}
+if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
+    Snapshot.run(outputDirectory: args[i + 1])
     exit(0)
 }
 
-MainActor.assumeIsolated {
-    if let idx = CommandLine.arguments.firstIndex(of: "--render-preview"),
-       idx + 1 < CommandLine.arguments.count {
-        runPreviewExport(outputDir: CommandLine.arguments[idx + 1])
-    }
-
-    let app = NSApplication.shared
-    app.setActivationPolicy(.regular)
-    let delegate = AppDelegate()
-    app.delegate = delegate
-    app.run()
-}
+let app = NSApplication.shared
+app.setActivationPolicy(.regular)
+let delegate = AppDelegate()
+app.delegate = delegate
+app.run()

@@ -1,0 +1,121 @@
+import AppKit
+import CoreGraphics
+import ImageIO
+import UniformTypeIdentifiers
+
+/// Renders the 1024px app icon directly from Art.swift (`KillerGorillaApp --icon <file.png>`).
+enum IconRenderer {
+    static func write(to path: String) {
+        let size = 1024
+        let cs = CGColorSpace(name: CGColorSpace.sRGB)!
+        guard let ctx = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0, space: cs,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+        let S = CGFloat(size)
+        let inset: CGFloat = 100
+        let tile = CGRect(x: inset, y: inset, width: S - inset * 2, height: S - inset * 2)
+        let shape = CGPath(roundedRect: tile, cornerWidth: 185, cornerHeight: 185, transform: nil)
+
+        // Drop shadow outside squircle
+        ctx.saveGState()
+        ctx.setShadow(offset: CGSize(width: 0, height: -14), blur: 30, color: Art.rgb(0, 0, 0, 0.55))
+        ctx.addPath(shape)
+        ctx.setFillColor(Art.rgb(0.05, 0.03, 0.05))
+        ctx.fillPath()
+        ctx.restoreGState()
+
+        ctx.saveGState()
+        ctx.addPath(shape)
+        ctx.clip()
+
+        // Nocturnal twilight construction skyline backdrop
+        Art.linear(ctx, shape, [Art.rgb(0.06, 0.07, 0.16), Art.rgb(0.14, 0.08, 0.14), Art.rgb(0.04, 0.03, 0.05)],
+                   CGPoint(x: 0, y: S - inset), CGPoint(x: 0, y: inset), locations: [0, 0.55, 1])
+
+        // Distant skyline silhouettes with warm lit windows
+        var rng = SplitMix(seed: 25)
+        for bx in stride(from: inset, to: S - inset, by: 68) {
+            let bh = 220 + CGFloat(rng.unit()) * 250
+            let bRect = CGRect(x: bx, y: inset, width: 62, height: bh)
+            ctx.setFillColor(Art.rgb(0.05, 0.05, 0.09, 0.88))
+            ctx.fill(bRect)
+            for wy in stride(from: inset + 24, to: inset + bh - 24, by: 22) {
+                for wx in stride(from: bx + 10, to: bx + 48, by: 16) where rng.unit() > 0.65 {
+                    ctx.setFillColor(Art.rgb(1.0, 0.75, 0.35, 0.35))
+                    ctx.fill(CGRect(x: wx, y: wy, width: 7, height: 11))
+                }
+            }
+        }
+
+        // Rising embers
+        for _ in 0..<45 {
+            let x = inset + CGFloat(rng.unit()) * tile.width
+            let y = inset + CGFloat(rng.unit()) * tile.height
+            Art.radial(ctx, [Art.rgb(1.0, 0.65, 0.22, 0.8), Art.rgb(1.0, 0.3, 0.05, 0)],
+                       center: CGPoint(x: x, y: y), radius: 3 + CGFloat(rng.unit()) * 6)
+        }
+
+        // Crimson steel girder beams (no simplistic spheres/tubes!)
+        func drawCrimsonGirder(center: CGPoint, length: CGFloat, angle: CGFloat, height h: CGFloat) {
+            ctx.saveGState()
+            ctx.translateBy(x: center.x, y: center.y)
+            ctx.rotate(by: angle)
+            ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+            let count = max(1, Int(ceil(length / (h * 4))))
+            let segW = length / CGFloat(count)
+            for i in 0..<count {
+                ctx.saveGState()
+                ctx.translateBy(x: -length / 2 + CGFloat(i) * segW, y: -h / 2)
+                ctx.scaleBy(x: segW / 64, y: h / 16)
+                Art.drawGirderTile(ctx)
+                ctx.restoreGState()
+            }
+            ctx.setBlendMode(.sourceAtop)
+            ctx.setFillColor(Art.rgb(0.92, 0.16, 0.20, 0.55))
+            ctx.fill(CGRect(x: -length / 2, y: -h / 2, width: length, height: h))
+            ctx.endTransparencyLayer()
+            ctx.restoreGState()
+        }
+
+        drawCrimsonGirder(center: CGPoint(x: 520, y: 245), length: 880, angle: 0.07, height: 48)
+        drawCrimsonGirder(center: CGPoint(x: 500, y: 505), length: 880, angle: -0.05, height: 48)
+
+        // Hero leaping on bottom beam
+        Art.radial(ctx, [Art.rgb(1.0, 0.85, 0.45, 0.45), Art.rgb(1.0, 0.5, 0.1, 0)],
+                   center: CGPoint(x: 710, y: 365), radius: 130)
+        ctx.saveGState()
+        ctx.translateBy(x: 710, y: 282)
+        ctx.scaleBy(x: -4.2, y: 4.2)
+        ctx.translateBy(x: -24, y: -4)
+        Art.drawHero(ctx, pose: .jump)
+        ctx.restoreGState()
+
+        // Tumbling barrel on lower beam
+        ctx.saveGState()
+        ctx.translateBy(x: 340, y: 280)
+        ctx.rotate(by: -0.4)
+        ctx.scaleBy(x: 3.4, y: 3.4)
+        ctx.translateBy(x: -18, y: -18)
+        Art.drawBarrelRoll(ctx, blue: false)
+        ctx.restoreGState()
+
+        // Killer Gorilla beating chest on upper girder!
+        Art.radial(ctx, [Art.rgb(1.0, 0.38, 0.18, 0.45), Art.rgb(0.8, 0.1, 0.05, 0)],
+                   center: CGPoint(x: 470, y: 710), radius: 220)
+        ctx.saveGState()
+        ctx.translateBy(x: 470, y: 515)
+        ctx.scaleBy(x: 4.4, y: 4.4)
+        ctx.translateBy(x: -50, y: -6)
+        Art.drawGorilla(ctx, pose: .chest0)
+        ctx.restoreGState()
+
+        ctx.restoreGState()
+        Art.stroke(ctx, shape, Art.rgb(1, 0.82, 0.6, 0.22), 5)
+
+        guard let img = ctx.makeImage() else { return }
+        let url = URL(fileURLWithPath: path)
+        if let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) {
+            CGImageDestinationAddImage(dest, img, nil)
+            CGImageDestinationFinalize(dest)
+        }
+    }
+}
