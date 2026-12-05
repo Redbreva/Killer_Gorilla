@@ -44,20 +44,28 @@ Rebuilt around an HDR Metal pipeline (`rgba16Float` scene buffer, 6-level Gaussi
 
 ## Building & Running
 
+Everything builds outside iCloud Drive, in `~/Developer/Builds/Killer_Gorilla` (`KILLER_GORILLA_BUILD_DIR` to change it).
+
 ```zsh
 ./bundle_app.sh
-open "Killer Gorilla.app"
+open ~/Developer/Builds/Killer_Gorilla/"Killer Gorilla.app"
 ```
 
 ### Run Unit Tests
 
 ```zsh
-swift test
+./run_tests.sh
+```
+
+Make release packages (DMG, zip, checksums in `~/Developer/Builds/Killer_Gorilla/dist/`):
+
+```zsh
+./package_release.sh 1.1
 ```
 
 ### Render Screenshots & Icon
 
 ```zsh
-.build/release/KillerGorillaApp --snapshot snapshots
-.build/release/KillerGorillaApp --icon assets/AppIcon.png
+~/Developer/Builds/Killer_Gorilla/.build/release/KillerGorillaApp --snapshot ~/Developer/Builds/Killer_Gorilla/snapshots
+~/Developer/Builds/Killer_Gorilla/.build/release/KillerGorillaApp --icon assets/AppIcon.png
 ```
