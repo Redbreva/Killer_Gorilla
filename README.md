@@ -1,10 +1,33 @@
-# Killer Gorilla
+# Killer Gorilla (macOS Native Edition) — v1.1
 
 A standalone native macOS arcade reimagining of the Acornsoft BBC Micro classic **Killer Gorilla** (*Donkey Kong* arcade), built in Swift with **AppKit**, **Metal**, **AVAudioEngine**, **GameController**, and **CoreHaptics** — with zero external dependencies.
 
-![Title screen](docs/00_title.png)
+## Gallery
 
-## Visual & Audio Presentation
+| Title screen | 25M Girder Site | 50M Conveyor Foundry |
+|---|---|---|
+| ![Title screen](docs/00_title.png) | ![25M Girder Site](docs/02_girders.png) | ![50M Conveyor Foundry](docs/03_foundry.png) |
+
+| 75M Elevator Tower | 100M Rivet Summit | Arcade CRT |
+|---|---|---|
+| ![75M Elevator Tower](docs/04_elevators.png) | ![100M Rivet Summit](docs/05_rivets.png) | ![Arcade CRT](docs/10_crt.png) |
+
+| 8-Colour Micro |
+|---|
+| ![8-Colour Micro](docs/11_micro.png) |
+
+## Downloads
+
+| Release | What | Files |
+|---|---|---|
+| **v1.1** | Current version (this code) | `Killer-Gorilla-v1.1-macOS-arm64.dmg`, `Killer-Gorilla-v1.1-macOS-arm64.zip` |
+| **v1.0** | First release | `Killer-Gorilla-v1.0-macOS-arm64.dmg`, `Killer-Gorilla-v1.0-macOS-arm64.zip` |
+
+Both are on the [Releases](../../releases) page. The app is ad hoc signed, not notarised: the first time, right-click **Killer Gorilla.app** and choose **Open** (or allow it in **System Settings › Privacy & Security**).
+
+## Key Features
+
+### Visual & Audio Presentation
 
 Rebuilt around an HDR Metal pipeline (`rgba16Float` scene buffer, 6-level Gaussian bloom, ACES filmic tone mapping) and high-resolution procedural Core Graphics vector art:
 
@@ -16,19 +39,7 @@ Rebuilt around an HDR Metal pipeline (`rgba16Float` scene buffer, 6-level Gaussi
   - **8-Colour Micro** — 320×256 ordered Bayer dithering into the authentic 8-colour BBC Micro primary palette
 - **Real-Time 48 kHz Chip Synthesiser**: Band-limited polyBLEP square and LFSR-noise voices with hall reverb, original arcade title theme, hammer power-up rhythm pulse, and authentic stage fanfares.
 
-| 25M Girder Site | 50M Conveyor Foundry |
-| --- | --- |
-| ![25M Girder Site](docs/02_girders.png) | ![50M Conveyor Foundry](docs/03_foundry.png) |
-
-| 75M Elevator Tower | 100M Rivet Summit |
-| --- | --- |
-| ![75M Elevator Tower](docs/04_elevators.png) | ![100M Rivet Summit](docs/05_rivets.png) |
-
-| Arcade CRT | 8-Colour Micro |
-| --- | --- |
-| ![Arcade CRT](docs/10_crt.png) | ![8-Colour Micro](docs/11_micro.png) |
-
-## Classic Arcade Gameplay (`KillerGorillaCore`)
+### Classic Arcade Gameplay (`KillerGorillaCore`)
 
 - **All 4 Classic Stages Cycling Across Endless Rounds**:
   - **25M Girder Site**: Sloped steel I-beams, broken & solid ladders, rolling oak barrels, blue plasma barrels igniting the Oil Drum into patrolling fireballs, 2 sledgehammer powerups, and jump-over `+100` scoring.
@@ -42,7 +53,13 @@ Rebuilt around an HDR Metal pipeline (`rgba16Float` scene buffer, 6-level Gaussi
 - **Mouse / Trackpad**: Cursor guides Hero horizontally and climbs nearby ladders; Click = Jump (or select menu items).
 - **PS5 DualSense / DualShock 4 / Xbox Controller**: Stick or D-pad walk & climb, `Cross`/`A` / `Square`/`X` / `R1`/`RB` jump, `Options`/`Menu` pause, plus `CoreHaptics` rumble and DualSense lightbar status feedback.
 
-## Building & Running
+## User Guide
+
+The illustrated user guide, `Killer_Gorilla_UserGuide.pdf`, is packed beside the app in the release downloads (from the next release on).
+
+It is built from `docs/guide/Killer_Gorilla_UserGuide.md` by `python3 docs/guide/build_guide.py` (it needs `wordcraft-cli`, and Swift to check the page layout). Edit the Markdown, not the PDF: the PDF is not kept in the repository, and `./package_release.sh` rebuilds it.
+
+## Building & Testing
 
 Everything builds outside iCloud Drive, in `~/Developer/Builds/Killer_Gorilla` (`KILLER_GORILLA_BUILD_DIR` to change it).
 
@@ -70,6 +87,13 @@ Make release packages (DMG, zip, checksums in `~/Developer/Builds/Killer_Gorilla
 ~/Developer/Builds/Killer_Gorilla/.build/release/KillerGorillaApp --icon assets/AppIcon.png
 ```
 
-## User Guide
+## Project Structure
 
-The illustrated user guide, `Killer_Gorilla_UserGuide.pdf`, is packed beside the app in the release downloads (from the next release on). The guide is built from `docs/guide/Killer_Gorilla_UserGuide.md` by `python3 docs/guide/build_guide.py` (it needs `wordcraft-cli`, and Swift to check the page layout): the PDF is not kept in the repository, and `./package_release.sh` rebuilds it.
+| Path | What |
+|---|---|
+| `Sources/KillerGorillaCore/` | The game: engine (`GameEngine.swift`), entities, the four stages (`StageLayouts.swift`), high scores |
+| `Sources/KillerGorillaApp/` | The Mac app: Metal renderer and shaders (`Renderer.swift`, `Shaders.swift`), art and sprite atlas, screens and effects, audio, input, app icon and `--snapshot` |
+| `Tests/KillerGorillaCoreTests/` | The tests |
+| `assets/` | The app icon |
+| `docs/` | The gallery pictures, and `guide/` (the user guide's source) |
+| `bundle_app.sh`, `run_tests.sh`, `package_release.sh` | Build the app, run the tests, make the release downloads |
