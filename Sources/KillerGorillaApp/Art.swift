@@ -1,6 +1,8 @@
 import AppKit
 import CoreGraphics
 import CoreText
+import Foundation
+import ImageIO
 
 /// High-resolution procedural vector art for KILLER GORILLA.
 /// Drawn in y-up design coordinates and scaled smoothly into the 4K mip-mapped texture atlas.
@@ -136,36 +138,60 @@ enum Art {
 
     // MARK: - Atlas Registration
 
+    static func cgImage(named name: String) -> CGImage? {
+        guard let b64 = SpriteBankData.hiResSpritesPNG[name],
+              let data = Data(base64Encoded: b64) as CFData?,
+              let src = CGImageSourceCreateWithData(data, nil),
+              let img = CGImageSourceCreateImageAtIndex(src, 0, nil) else {
+            return nil
+        }
+        return img
+    }
+
+    private static func addHiRes(_ name: String, _ w: Int, _ h: Int, design: CGSize, add: Add,
+                                 fallback: @escaping (CGContext) -> Void) {
+        if let img = cgImage(named: name) {
+            add(name, w, h, nil) { ctx in
+                ctx.saveGState()
+                ctx.interpolationQuality = .high
+                ctx.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
+                ctx.restoreGState()
+            }
+        } else {
+            add(name, w, h, design, fallback)
+        }
+    }
+
     static func register(_ add: Add) {
         add("white", 8, 8, nil) { ctx in
             ctx.setFillColor(rgb(1, 1, 1)); ctx.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
         }
 
-        // Killer Gorilla poses
-        add("gorillaIdle", 320, 288, CGSize(width: 100, height: 90)) { ctx in drawGorilla(ctx, pose: .idle) }
-        add("gorillaChest0", 320, 288, CGSize(width: 100, height: 90)) { ctx in drawGorilla(ctx, pose: .chest0) }
-        add("gorillaChest1", 320, 288, CGSize(width: 100, height: 90)) { ctx in drawGorilla(ctx, pose: .chest1) }
-        add("gorillaGrab", 320, 288, CGSize(width: 100, height: 90)) { ctx in drawGorilla(ctx, pose: .grab) }
-        add("gorillaThrow", 320, 288, CGSize(width: 100, height: 90)) { ctx in drawGorilla(ctx, pose: .throwBarrel) }
-        add("gorillaFall", 320, 288, CGSize(width: 100, height: 90)) { ctx in drawGorilla(ctx, pose: .fall) }
-        add("gorillaKO", 320, 288, CGSize(width: 100, height: 90)) { ctx in drawGorilla(ctx, pose: .ko) }
+        // Killer Gorilla poses (PS5 3D CG sprite bank with procedural fallback)
+        addHiRes("gorillaIdle",   384, 346, design: CGSize(width: 100, height: 90), add: add) { ctx in drawGorilla(ctx, pose: .idle) }
+        addHiRes("gorillaChest0", 384, 346, design: CGSize(width: 100, height: 90), add: add) { ctx in drawGorilla(ctx, pose: .chest0) }
+        addHiRes("gorillaChest1", 384, 346, design: CGSize(width: 100, height: 90), add: add) { ctx in drawGorilla(ctx, pose: .chest1) }
+        addHiRes("gorillaGrab",   384, 346, design: CGSize(width: 100, height: 90), add: add) { ctx in drawGorilla(ctx, pose: .grab) }
+        addHiRes("gorillaThrow",  384, 346, design: CGSize(width: 100, height: 90), add: add) { ctx in drawGorilla(ctx, pose: .throwBarrel) }
+        addHiRes("gorillaFall",   384, 346, design: CGSize(width: 100, height: 90), add: add) { ctx in drawGorilla(ctx, pose: .fall) }
+        addHiRes("gorillaKO",     384, 346, design: CGSize(width: 100, height: 90), add: add) { ctx in drawGorilla(ctx, pose: .ko) }
         add("gorillaEyeGlow", 320, 288, CGSize(width: 100, height: 90), drawGorillaEyeGlow)
 
-        // Hero (Workman) poses
-        add("heroIdle", 192, 216, CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .idle) }
-        add("heroWalk0", 192, 216, CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .walk0) }
-        add("heroWalk1", 192, 216, CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .walk1) }
-        add("heroJump", 192, 216, CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .jump) }
-        add("heroClimb0", 192, 216, CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .climb0) }
-        add("heroClimb1", 192, 216, CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .climb1) }
-        add("heroHit", 192, 216, CGSize(width: 48, height: 54)) { ctx in drawHero(ctx, pose: .hit) }
-        add("heroHammerUp", 280, 240, CGSize(width: 70, height: 60)) { ctx in drawHeroHammer(ctx, down: false) }
-        add("heroHammerDown", 280, 240, CGSize(width: 70, height: 60)) { ctx in drawHeroHammer(ctx, down: true) }
+        // Hero (Mario / Workman) poses (PS5 3D CG sprite bank with procedural fallback)
+        addHiRes("heroIdle",       256, 288, design: CGSize(width: 48, height: 54), add: add) { ctx in drawHero(ctx, pose: .idle) }
+        addHiRes("heroWalk0",      256, 288, design: CGSize(width: 48, height: 54), add: add) { ctx in drawHero(ctx, pose: .walk0) }
+        addHiRes("heroWalk1",      256, 288, design: CGSize(width: 48, height: 54), add: add) { ctx in drawHero(ctx, pose: .walk1) }
+        addHiRes("heroJump",       256, 288, design: CGSize(width: 48, height: 54), add: add) { ctx in drawHero(ctx, pose: .jump) }
+        addHiRes("heroClimb0",     256, 288, design: CGSize(width: 48, height: 54), add: add) { ctx in drawHero(ctx, pose: .climb0) }
+        addHiRes("heroClimb1",     256, 288, design: CGSize(width: 48, height: 54), add: add) { ctx in drawHero(ctx, pose: .climb1) }
+        addHiRes("heroHit",        256, 288, design: CGSize(width: 48, height: 54), add: add) { ctx in drawHero(ctx, pose: .hit) }
+        addHiRes("heroHammerUp",   320, 272, design: CGSize(width: 70, height: 60), add: add) { ctx in drawHeroHammer(ctx, down: false) }
+        addHiRes("heroHammerDown", 320, 272, design: CGSize(width: 70, height: 60), add: add) { ctx in drawHeroHammer(ctx, down: true) }
         add("heroHammerArcGlow", 280, 240, CGSize(width: 70, height: 60), drawHammerArcGlow)
 
-        // Damsel / Pauline & Callout
-        add("damsel0", 176, 216, CGSize(width: 44, height: 54)) { ctx in drawDamsel(ctx, frame: 0) }
-        add("damsel1", 176, 216, CGSize(width: 44, height: 54)) { ctx in drawDamsel(ctx, frame: 1) }
+        // Damsel / Pauline & Callout (PS5 3D CG sprite bank with procedural fallback)
+        addHiRes("damsel0", 224, 272, design: CGSize(width: 44, height: 54), add: add) { ctx in drawDamsel(ctx, frame: 0) }
+        addHiRes("damsel1", 224, 272, design: CGSize(width: 44, height: 54), add: add) { ctx in drawDamsel(ctx, frame: 1) }
         add("helpCallout", 192, 88, CGSize(width: 64, height: 28), drawHelpCallout)
 
         // Stage Structures
@@ -221,6 +247,9 @@ enum Art {
 
         // Title Logo
         add("logo", 1200, 280, CGSize(width: 1200, height: 280), drawLogo)
+
+        // Authentic 1981 Arcade / BBC Micro 8-bit sprites (used in BBC MICRO & ARCADE CRT)
+        registerRetro(add)
     }
 
     // MARK: - Killer Gorilla
@@ -235,196 +264,253 @@ enum Art {
             ctx.translateBy(x: -50, y: -44)
         }
 
-        let furDark = rgb(0.14, 0.08, 0.06)
-        let furMid = rgb(0.32, 0.17, 0.12)
-        let furLit = rgb(0.55, 0.30, 0.19)
-        let mantleSilver = rgb(0.42, 0.34, 0.32)
-        let skinDark = rgb(0.18, 0.12, 0.11)
-        let skinMid = rgb(0.38, 0.25, 0.21)
-        let skinLit = rgb(0.56, 0.38, 0.31)
+        let furDeep = rgb(0.09, 0.05, 0.04)
+        let furDark = rgb(0.17, 0.09, 0.06)
+        let furMid  = rgb(0.34, 0.18, 0.12)
+        let furLit  = rgb(0.56, 0.32, 0.20)
+        let furRim  = rgb(0.74, 0.48, 0.34)
+        let mantleSilver = rgb(0.52, 0.45, 0.43)
+        let skinDeep = rgb(0.11, 0.07, 0.07)
+        let skinDark = rgb(0.20, 0.13, 0.12)
+        let skinMid  = rgb(0.39, 0.26, 0.22)
+        let skinLit  = rgb(0.58, 0.40, 0.33)
+        let skinSpec = rgb(0.72, 0.54, 0.46)
+
+        func drawFurStrands(in region: CGRect, count: Int, dir: CGPoint, seed: UInt64) {
+            var rng = SplitMix(seed: seed)
+            ctx.saveGState()
+            for _ in 0..<count {
+                let x = region.minX + CGFloat(rng.unit()) * region.width
+                let y = region.minY + CGFloat(rng.unit()) * region.height
+                let len = 3.0 + CGFloat(rng.unit()) * 4.5
+                let isLight = rng.unit() > 0.48
+                let c = isLight ? rgb(0.68, 0.44, 0.30, 0.34) : rgb(0.07, 0.03, 0.02, 0.38)
+                line(ctx, (x, y), (x + dir.x * len, y + dir.y * len), c, 0.85)
+            }
+            ctx.restoreGState()
+        }
 
         // Back / far arm (before torso)
         switch pose {
         case .grab:
-            // Reach down/left for barrel
             let armR = bezier((62, 56), [
-                ((76, 52), (82, 34), (74, 22)),
-                ((72, 16), (62, 14), (58, 20)),
+                ((78, 52), (84, 34), (75, 20)),
+                ((72, 14), (62, 13), (58, 20)),
                 ((64, 30), (62, 42), (56, 48))
             ])
             linear(ctx, armR, [furLit, furMid, furDark], CGPoint(x: 78, y: 50), CGPoint(x: 60, y: 18))
-            stroke(ctx, armR, ink, 1.8)
+            stroke(ctx, armR, ink, 1.6)
         case .throwBarrel:
-            // Trailing rear arm coiled back for balance
             let rearArm = bezier((34, 58), [
-                ((18, 62), (10, 50), (14, 34)),
-                ((16, 28), (24, 30), (26, 38)),
-                ((26, 46), (32, 50), (38, 50))
+                ((16, 63), (8, 50), (13, 33)),
+                ((15, 26), (24, 28), (27, 37)),
+                ((27, 45), (32, 50), (38, 50))
             ])
-            linear(ctx, rearArm, [furMid, furDark], CGPoint(x: 16, y: 58), CGPoint(x: 24, y: 32))
-            stroke(ctx, rearArm, ink, 1.8)
+            linear(ctx, rearArm, [furMid, furDark, furDeep], CGPoint(x: 16, y: 58), CGPoint(x: 24, y: 32))
+            stroke(ctx, rearArm, ink, 1.6)
         default:
             break
         }
 
-        // Squatting muscular legs + gripping feet (planted around y = 6)
+        // Squatting muscular thighs, calves & gripping feet
         let legSpread: CGFloat = pose == .fall ? 16 : 0
         for side in [-1.0 as CGFloat, 1.0] {
             let cx: CGFloat = 50 + side * (22 + legSpread * 0.4)
-            let thigh = bezier((50 + side * 12, 34), [
-                ((cx + side * 14, 34), (cx + side * 16, 18), (cx + side * 6, 11)),
-                ((cx - side * 4, 9), (cx - side * 10, 14), (cx - side * 8, 22)),
-                ((50 + side * 4, 24), (50 + side * 6, 30), (50 + side * 12, 34))
+            let thigh = bezier((50 + side * 11, 35), [
+                ((cx + side * 16, 35), (cx + side * 18, 18), (cx + side * 7, 10)),
+                ((cx - side * 5, 8), (cx - side * 11, 13), (cx - side * 8, 22)),
+                ((50 + side * 4, 23), (50 + side * 6, 30), (50 + side * 11, 35))
             ])
-            linear(ctx, thigh, [furLit, furMid, furDark], CGPoint(x: cx, y: 34), CGPoint(x: cx, y: 9))
-            stroke(ctx, thigh, ink, 1.8)
+            linear(ctx, thigh, [furLit, furMid, furDark, furDeep],
+                   CGPoint(x: cx - side * 2, y: 35), CGPoint(x: cx + side * 4, y: 9))
+            ctx.saveGState()
+            ctx.addPath(thigh); ctx.clip()
+            drawFurStrands(in: CGRect(x: cx - 14, y: 10, width: 28, height: 24), count: 22,
+                           dir: CGPoint(x: side * 0.4, y: -0.9), seed: UInt64(side > 0 ? 11 : 12))
+            ctx.restoreGState()
+            stroke(ctx, thigh, ink, 1.6)
 
-            // Gripping dark-skinned foot & toes
+            // Gripping dark-skinned foot & articulated splayed toes
             let fx = cx + side * 2
-            let foot = bezier((fx - 10, 8), [
-                ((fx - 11, 13), (fx + 10, 14), (fx + 12, 8)),
-                ((fx + 10, 5), (fx - 8, 5), (fx - 10, 8))
+            let foot = bezier((fx - 11, 8), [
+                ((fx - 12, 14), (fx + 11, 15), (fx + 13, 8)),
+                ((fx + 11, 4.5), (fx - 9, 4.5), (fx - 11, 8))
             ])
-            linear(ctx, foot, [skinLit, skinMid, skinDark], CGPoint(x: fx, y: 13), CGPoint(x: fx, y: 5))
-            stroke(ctx, foot, ink, 1.5)
-            for t in -1...1 {
-                line(ctx, (fx + CGFloat(t) * 4, 6), (fx + CGFloat(t) * 4.5, 9), ink, 1.1)
+            linear(ctx, foot, [skinLit, skinMid, skinDark], CGPoint(x: fx, y: 14), CGPoint(x: fx, y: 4.5))
+            stroke(ctx, foot, ink, 1.4)
+            for t in -2...2 {
+                let tx = fx + CGFloat(t) * 3.8
+                fill(ctx, ellipse(tx, 6.2, 1.5, 1.1), skinLit)
+                stroke(ctx, ellipse(tx, 6.2, 1.5, 1.1), ink, 0.85)
             }
         }
 
-        // Broad muscular torso with tufted fur silhouette
+        // Broad silverback muscular torso with textured fur contour
         let lean: CGFloat = pose == .throwBarrel ? 5 : (pose == .grab ? -4 : 0)
-        let torso = bezier((24 + lean, 48), [
-            ((18 + lean, 66), (34 + lean, 78), (50 + lean, 77)),
-            ((66 + lean, 78), (82 + lean, 66), (76 + lean, 48)),
-            ((74 + lean, 34), (66 + lean, 24), (50 + lean, 24)),
-            ((34 + lean, 24), (26 + lean, 34), (24 + lean, 48))
+        let torso = bezier((22 + lean, 48), [
+            ((15 + lean, 67), (32 + lean, 79), (50 + lean, 78)),
+            ((68 + lean, 79), (85 + lean, 67), (78 + lean, 48)),
+            ((75 + lean, 33), (66 + lean, 23), (50 + lean, 23)),
+            ((34 + lean, 23), (25 + lean, 33), (22 + lean, 48))
         ])
         linear(ctx, torso, [mantleSilver, furLit, furMid, furDark],
-               CGPoint(x: 50 + lean, y: 78), CGPoint(x: 50 + lean, y: 24), locations: [0, 0.25, 0.65, 1])
-        stroke(ctx, torso, ink, 2.0)
+               CGPoint(x: 50 + lean, y: 79), CGPoint(x: 50 + lean, y: 23), locations: [0, 0.28, 0.65, 1])
+        ctx.saveGState()
+        ctx.addPath(torso); ctx.clip()
+        drawFurStrands(in: CGRect(x: 20 + lean, y: 25, width: 60, height: 52), count: 55,
+                       dir: CGPoint(x: 0.0, y: -1.0), seed: 202)
+        // Trapezius highlight shoulders
+        radial(ctx, [rgb(0.84, 0.72, 0.68, 0.28), rgb(0.5, 0.4, 0.4, 0)],
+               center: CGPoint(x: 34 + lean, y: 72), radius: 18)
+        radial(ctx, [rgb(0.84, 0.72, 0.68, 0.28), rgb(0.5, 0.4, 0.4, 0)],
+               center: CGPoint(x: 66 + lean, y: 72), radius: 18)
+        ctx.restoreGState()
+        stroke(ctx, torso, ink, 1.8)
 
-        // Fur tufts across shoulders
-        for side in [-1.0 as CGFloat, 1.0] {
-            let sx = 50 + lean + side * 26
-            line(ctx, (sx - side * 5, 68), (sx + side * 2, 63), furLit, 1.8)
-            line(ctx, (sx - side * 2, 60), (sx + side * 4, 54), furDark, 1.5)
+        // Sculpted bare leathery pectoral chest + abdominal muscles
+        let chest = bezier((30 + lean, 50), [
+            ((30 + lean, 61), (47 + lean, 60), (50 + lean, 55)),
+            ((53 + lean, 60), (70 + lean, 61), (70 + lean, 50)),
+            ((68 + lean, 35), (61 + lean, 26), (50 + lean, 26)),
+            ((39 + lean, 26), (32 + lean, 35), (30 + lean, 50))
+        ])
+        linear(ctx, chest, [skinLit, skinMid, skinDark], CGPoint(x: 50 + lean, y: 61), CGPoint(x: 50 + lean, y: 26))
+        ctx.saveGState()
+        ctx.addPath(chest); ctx.clip()
+        radial(ctx, [rgb(skinSpec.components![0], skinSpec.components![1], skinSpec.components![2], 0.45), rgb(0.3, 0.2, 0.18, 0)],
+               center: CGPoint(x: 41 + lean, y: 54), radius: 12)
+        radial(ctx, [rgb(skinSpec.components![0], skinSpec.components![1], skinSpec.components![2], 0.45), rgb(0.3, 0.2, 0.18, 0)],
+               center: CGPoint(x: 59 + lean, y: 54), radius: 12)
+        ctx.restoreGState()
+        stroke(ctx, chest, ink, 1.3)
+        let pecs = bezier((32 + lean, 45), [
+            ((39 + lean, 42), (47 + lean, 44), (50 + lean, 51)),
+            ((53 + lean, 44), (61 + lean, 42), (68 + lean, 45))
+        ], close: false)
+        stroke(ctx, pecs, skinDeep, 1.5)
+        line(ctx, (50 + lean, 52), (50 + lean, 28), rgb(0.11, 0.06, 0.06, 0.72), 1.15)
+        for abY in [39.0 as CGFloat, 33.5] {
+            let ab = bezier((40 + lean, abY), [((45 + lean, abY - 1.5), (55 + lean, abY - 1.5), (60 + lean, abY))], close: false)
+            stroke(ctx, ab, rgb(0.12, 0.07, 0.06, 0.55), 1.0)
         }
 
-        // Sculpted bare leathery pectoral chest + abs
-        let chest = bezier((31 + lean, 50), [
-            ((31 + lean, 60), (48 + lean, 59), (50 + lean, 55)),
-            ((52 + lean, 59), (69 + lean, 60), (69 + lean, 50)),
-            ((67 + lean, 36), (60 + lean, 28), (50 + lean, 28)),
-            ((40 + lean, 28), (33 + lean, 36), (31 + lean, 50))
-        ])
-        linear(ctx, chest, [skinLit, skinMid, skinDark], CGPoint(x: 50 + lean, y: 60), CGPoint(x: 50 + lean, y: 28))
-        stroke(ctx, chest, ink, 1.4)
-        // Pectoral ridge + sternum line
-        let pecs = bezier((33 + lean, 46), [
-            ((40 + lean, 43), (47 + lean, 45), (50 + lean, 51)),
-            ((53 + lean, 45), (60 + lean, 43), (67 + lean, 46))
-        ], close: false)
-        stroke(ctx, pecs, rgb(0.12, 0.07, 0.06, 0.85), 1.6)
-        line(ctx, (50 + lean, 52), (50 + lean, 31), rgb(0.12, 0.07, 0.06, 0.65), 1.2)
-
-        // Head & Crested Brow
+        // Sagittal crested skull & ears
         let hx = 50 + lean, hy: CGFloat = 69
+        for s in [-1.0 as CGFloat, 1.0] {
+            fill(ctx, ellipse(hx + s * 13.5, hy + 1, 2.8, 3.8), skinMid)
+            stroke(ctx, ellipse(hx + s * 13.5, hy + 1, 2.8, 3.8), ink, 1.2)
+            fill(ctx, ellipse(hx + s * 13.3, hy + 1, 1.3, 2.1), skinDeep)
+        }
         let skull = bezier((hx - 14, hy - 3), [
-            ((hx - 16, hy + 10), (hx - 8, hy + 18), (hx, hy + 17)),
-            ((hx + 8, hy + 18), (hx + 16, hy + 10), (hx + 14, hy - 3)),
-            ((hx + 11, hy - 12), (hx - 11, hy - 12), (hx - 14, hy - 3))
+            ((hx - 16, hy + 10), (hx - 9, hy + 17), (hx - 4, hy + 17)),
+            ((hx - 1, hy + 20.5), (hx + 1, hy + 20.5), (hx + 4, hy + 17)),
+            ((hx + 9, hy + 17), (hx + 16, hy + 10), (hx + 14, hy - 3)),
+            ((hx + 11, hy - 12.5), (hx - 11, hy - 12.5), (hx - 14, hy - 3))
         ])
-        linear(ctx, skull, [furLit, furMid, furDark], CGPoint(x: hx, y: hy + 17), CGPoint(x: hx, y: hy - 12))
-        stroke(ctx, skull, ink, 1.8)
+        linear(ctx, skull, [mantleSilver, furLit, furMid, furDark],
+               CGPoint(x: hx, y: hy + 20), CGPoint(x: hx, y: hy - 12), locations: [0, 0.25, 0.65, 1])
+        stroke(ctx, skull, ink, 1.6)
 
-        // Face mask + heavy brow ridge
-        let face = bezier((hx - 11, hy - 1), [
-            ((hx - 11, hy + 7), (hx - 4, hy + 8), (hx, hy + 5)),
-            ((hx + 4, hy + 8), (hx + 11, hy + 7), (hx + 11, hy - 1)),
-            ((hx + 10, hy - 11), (hx - 10, hy - 11), (hx - 11, hy - 1))
+        // Realistic leathery gorilla face mask, heavy brow, nose bridge & furrowed jaw
+        let face = bezier((hx - 11.2, hy - 1), [
+            ((hx - 11.2, hy + 7.2), (hx - 4, hy + 8.5), (hx, hy + 5.5)),
+            ((hx + 4, hy + 8.5), (hx + 11.2, hy + 7.2), (hx + 11.2, hy - 1)),
+            ((hx + 10.2, hy - 11.5), (hx - 10.2, hy - 11.5), (hx - 11.2, hy - 1))
         ])
-        linear(ctx, face, [skinLit, skinMid, skinDark], CGPoint(x: hx, y: hy + 7), CGPoint(x: hx, y: hy - 11))
-        stroke(ctx, face, ink, 1.3)
+        linear(ctx, face, [skinLit, skinMid, skinDark, skinDeep], CGPoint(x: hx, y: hy + 8), CGPoint(x: hx, y: hy - 11.5))
+        stroke(ctx, face, ink, 1.2)
 
-        // Heavy overhanging brow shadow
-        let brow = path([(hx - 10, hy + 3), (hx - 3, hy + 1), (hx, hy + 2.5), (hx + 3, hy + 1), (hx + 10, hy + 3),
-                         (hx + 8, hy + 5.5), (hx, hy + 4.5), (hx - 8, hy + 5.5)])
-        fill(ctx, brow, rgb(0.10, 0.06, 0.05))
+        // Heavy overhanging supraorbital brow ridge + glare shadow
+        let brow = path([(hx - 10.5, hy + 3.2), (hx - 3.2, hy + 1.1), (hx, hy + 2.8), (hx + 3.2, hy + 1.1), (hx + 10.5, hy + 3.2),
+                         (hx + 8.8, hy + 6.2), (hx, hy + 4.8), (hx - 8.8, hy + 6.2)])
+        linear(ctx, brow, [skinLit, skinDark, skinDeep], CGPoint(x: hx, y: hy + 6), CGPoint(x: hx, y: hy + 1))
+        stroke(ctx, brow, ink, 0.9)
 
-        // Eyes (or X eyes when KO'd)
+        // Eyes with realistic iris/sclera/catchlight (or X when KO'd)
         if pose == .ko {
             for s in [-1.0 as CGFloat, 1.0] {
-                let ex = hx + s * 4.5, ey = hy + 1.5
+                let ex = hx + s * 4.5, ey = hy + 1.3
                 line(ctx, (ex - 2.2, ey - 1.8), (ex + 2.2, ey + 1.8), rgb(1, 0.9, 0.4), 1.4)
                 line(ctx, (ex - 2.2, ey + 1.8), (ex + 2.2, ey - 1.8), rgb(1, 0.9, 0.4), 1.4)
             }
         } else {
             for s in [-1.0 as CGFloat, 1.0] {
-                let ex = hx + s * 4.6, ey = hy + 1.0
-                fill(ctx, ellipse(ex, ey, 2.7, 1.8), rgb(0.04, 0.02, 0.02))
-                fill(ctx, circle(ex, ey, 1.3), rgb(1.0, 0.72, 0.14))
-                fill(ctx, circle(ex - 0.4, ey + 0.4, 0.55), rgb(1, 0.98, 0.85))
+                let ex = hx + s * 4.6, ey = hy + 0.9
+                fill(ctx, ellipse(ex, ey, 2.8, 1.8), rgb(0.05, 0.02, 0.02))
+                fill(ctx, ellipse(ex, ey, 2.2, 1.3), rgb(0.95, 0.92, 0.85))
+                fill(ctx, circle(ex, ey, 1.25), rgb(0.85, 0.46, 0.06))
+                fill(ctx, circle(ex, ey, 0.65), rgb(0.05, 0.02, 0.02))
+                fill(ctx, circle(ex - 0.5, ey + 0.45, 0.45), rgb(1, 1, 1))
             }
         }
 
-        // Broad nose bridge & nostrils
-        fill(ctx, ellipse(hx - 2.2, hy - 2.2, 1.3, 1.0), ink)
-        fill(ctx, ellipse(hx + 2.2, hy - 2.2, 1.3, 1.0), ink)
+        // Broad sculpted muzzle & nostrils
+        let muzzle = ellipse(hx, hy - 2.5, 5.8, 2.5)
+        linear(ctx, muzzle, [skinSpec, skinMid, skinDark], CGPoint(x: hx, y: hy), CGPoint(x: hx, y: hy - 5))
+        stroke(ctx, ellipse(hx - 2.3, hy - 2.4, 1.4, 1.0), ink, 0.9)
+        fill(ctx, ellipse(hx - 2.3, hy - 2.4, 1.1, 0.8), rgb(0.06, 0.03, 0.03))
+        stroke(ctx, ellipse(hx + 2.3, hy - 2.4, 1.4, 1.0), ink, 0.9)
+        fill(ctx, ellipse(hx + 2.3, hy - 2.4, 1.1, 0.8), rgb(0.06, 0.03, 0.03))
 
-        // Snarling jaw & fangs
+        // Snarling jaw & articulated fangs
         let roar = (pose == .chest0 || pose == .chest1 || pose == .throwBarrel || pose == .fall)
         if roar {
-            let mouth = ellipse(hx, hy - 7.0, 7.2, 3.6)
-            fill(ctx, mouth, rgb(0.28, 0.04, 0.05))
-            fill(ctx, ellipse(hx, hy - 8.8, 4.4, 1.6), rgb(0.75, 0.24, 0.26)) // tongue
+            let mouth = ellipse(hx, hy - 7.1, 7.2, 3.6)
+            fill(ctx, mouth, rgb(0.24, 0.04, 0.05))
+            fill(ctx, ellipse(hx, hy - 8.9, 4.4, 1.6), rgb(0.75, 0.24, 0.26))
             stroke(ctx, mouth, ink, 1.2)
-            // White fangs top & bottom
-            for tx in [-5.0, -1.8, 1.8, 5.0] as [CGFloat] {
-                let fh: CGFloat = abs(tx) > 3 ? 2.8 : 1.7
-                fill(ctx, path([(hx + tx - 1.1, hy - 4.5), (hx + tx + 1.1, hy - 4.5), (hx + tx, hy - 4.5 - fh)]), rgb(0.98, 0.96, 0.88))
-                fill(ctx, path([(hx + tx - 0.9, hy - 9.8), (hx + tx + 0.9, hy - 9.8), (hx + tx, hy - 9.8 + fh * 0.85)]), rgb(0.98, 0.96, 0.88))
+            for tx in [-5.0, -2.2, 0.0, 2.2, 5.0] as [CGFloat] {
+                let fh: CGFloat = abs(tx) > 3.5 ? 3.0 : 1.5
+                fill(ctx, path([(hx + tx - 1.0, hy - 4.4), (hx + tx + 1.0, hy - 4.4), (hx + tx, hy - 4.4 - fh)]), rgb(0.98, 0.96, 0.88))
+                fill(ctx, path([(hx + tx - 0.85, hy - 9.8), (hx + tx + 0.85, hy - 9.8), (hx + tx, hy - 9.8 + fh * 0.8)]), rgb(0.98, 0.96, 0.88))
             }
         } else {
-            let mouth = path([(hx - 6.5, hy - 6.5), (hx, hy - 5.2), (hx + 6.5, hy - 6.5), (hx + 4, hy - 8.6), (hx - 4, hy - 8.6)])
+            let mouth = path([(hx - 6.5, hy - 6.6), (hx, hy - 5.2), (hx + 6.5, hy - 6.6), (hx + 4, hy - 8.7), (hx - 4, hy - 8.7)])
             fill(ctx, mouth, rgb(0.14, 0.05, 0.05))
             stroke(ctx, mouth, ink, 1.1)
-            fill(ctx, path([(hx - 5.0, hy - 6.3), (hx - 3.3, hy - 6.1), (hx - 4.2, hy - 8.0)]), rgb(0.96, 0.94, 0.86))
-            fill(ctx, path([(hx + 5.0, hy - 6.3), (hx + 3.3, hy - 6.1), (hx + 4.2, hy - 8.0)]), rgb(0.96, 0.94, 0.86))
+            for tx in [-4.5 as CGFloat, 4.5] {
+                fill(ctx, path([(hx + tx - 1.0, hy - 6.3), (hx + tx + 1.0, hy - 6.3), (hx + tx, hy - 8.1)]), rgb(0.96, 0.94, 0.86))
+            }
         }
 
-        // Foreground Arms (pose-dependent!)
-        func drawForeArm(shoulder: (CGFloat, CGFloat), elbow: (CGFloat, CGFloat), fist: (CGFloat, CGFloat), fistR: CGFloat = 7.5) {
-            let p = CGMutablePath()
-            p.move(to: CGPoint(x: shoulder.0, y: shoulder.1 + 7))
-            p.addQuadCurve(to: CGPoint(x: fist.0, y: fist.1 + 5), control: CGPoint(x: elbow.0 + (elbow.0 - 50) * 0.2, y: elbow.1 + 9))
-            p.addLine(to: CGPoint(x: fist.0, y: fist.1 - 5))
-            p.addQuadCurve(to: CGPoint(x: shoulder.0, y: shoulder.1 - 7), control: CGPoint(x: elbow.0 - (elbow.0 - 50) * 0.1, y: elbow.1 - 8))
-            p.closeSubpath()
-            linear(ctx, p, [furLit, furMid, furDark],
-                   CGPoint(x: shoulder.0, y: shoulder.1 + 8), CGPoint(x: fist.0, y: fist.1 - 6))
-            stroke(ctx, p, ink, 1.8)
+        // Foreground Muscular Furred Arms & Articulated Hands
+        func drawForeArm(shoulder: (CGFloat, CGFloat), elbow: (CGFloat, CGFloat), fist: (CGFloat, CGFloat), fistR: CGFloat = 7.6) {
+            let sx = shoulder.0, sy = shoulder.1
+            let ex = elbow.0, ey = elbow.1
+            let fx = fist.0, fy = fist.1
+            let skel = CGMutablePath()
+            skel.move(to: CGPoint(x: sx, y: sy))
+            skel.addQuadCurve(to: CGPoint(x: fx, y: fy), control: CGPoint(x: ex, y: ey))
+            let p = skel.copy(strokingWithWidth: 14.5, lineCap: .round, lineJoin: .round, miterLimit: 2)
 
-            // Sculpted organic knuckle-fist with articulated finger ridge & thumb
+            linear(ctx, p, [furRim, furLit, furMid, furDark],
+                   CGPoint(x: sx, y: sy + 8), CGPoint(x: fx, y: fy - 6))
+            ctx.saveGState()
+            ctx.addPath(p); ctx.clip()
+            drawFurStrands(in: p.boundingBox, count: 24,
+                           dir: CGPoint(x: (fx - sx) * 0.03, y: (fy - sy) * 0.03),
+                           seed: UInt64(abs(Int(sx * 17 + fy))))
+            ctx.restoreGState()
+            stroke(ctx, p, ink, 1.7)
+
             let inward: CGFloat = fist.0 >= 50 ? -1 : 1
             let kn = bezier((fist.0 - fistR, fist.1 - fistR * 0.2), [
-                ((fist.0 - fistR * 1.05, fist.1 + fistR * 0.75), (fist.0 - fistR * 0.35, fist.1 + fistR * 1.05), (fist.0, fist.1 + fistR * 0.98)),
-                ((fist.0 + fistR * 0.45, fist.1 + fistR * 1.05), (fist.0 + fistR * 1.05, fist.1 + fistR * 0.70), (fist.0 + fistR, fist.1 - fistR * 0.15)),
+                ((fist.0 - fistR * 1.05, fist.1 + fistR * 0.78), (fist.0 - fistR * 0.35, fist.1 + fistR * 1.05), (fist.0, fist.1 + fistR * 0.98)),
+                ((fist.0 + fistR * 0.45, fist.1 + fistR * 1.05), (fist.0 + fistR * 1.05, fist.1 + fistR * 0.72), (fist.0 + fistR, fist.1 - fistR * 0.15)),
                 ((fist.0 + fistR * 0.85, fist.1 - fistR * 0.92), (fist.0 - fistR * 0.85, fist.1 - fistR * 0.92), (fist.0 - fistR, fist.1 - fistR * 0.2))
             ])
             linear(ctx, kn, [skinLit, skinMid, skinDark],
                    CGPoint(x: fist.0 - 3, y: fist.1 + fistR), CGPoint(x: fist.0 + 3, y: fist.1 - fistR))
-            stroke(ctx, kn, ink, 1.5)
-            // Curled finger grooves + thumb tuck
-            for k in [-0.45 as CGFloat, 0.0, 0.45] {
+            stroke(ctx, kn, ink, 1.45)
+            for k in [-0.46 as CGFloat, 0.0, 0.46] {
                 let fx = fist.0 + k * fistR
-                line(ctx, (fx, fist.1 + fistR * 0.72), (fx, fist.1 + fistR * 0.05), ink, 1.0)
+                line(ctx, (fx, fist.1 + fistR * 0.72), (fx, fist.1 + fistR * 0.04), ink, 0.95)
             }
             let thumb = ellipse(fist.0 + inward * fistR * 0.58, fist.1 - fistR * 0.38, fistR * 0.42, fistR * 0.32)
             linear(ctx, thumb, [skinLit, skinMid],
                    CGPoint(x: fist.0 + inward * fistR * 0.5, y: fist.1),
                    CGPoint(x: fist.0 + inward * fistR * 0.5, y: fist.1 - fistR * 0.7))
-            stroke(ctx, thumb, ink, 1.05)
+            stroke(ctx, thumb, ink, 1.0)
         }
 
         switch pose {
@@ -432,15 +518,12 @@ enum Art {
             drawForeArm(shoulder: (26, 56), elbow: (12, 34), fist: (18, 12))
             drawForeArm(shoulder: (74, 56), elbow: (88, 34), fist: (82, 12))
         case .chest0:
-            // Left arm beats chest, right arm raised high!
             drawForeArm(shoulder: (26, 56), elbow: (14, 42), fist: (41, 44), fistR: 7)
             drawForeArm(shoulder: (74, 56), elbow: (90, 62), fist: (82, 74), fistR: 7)
         case .chest1:
-            // Right arm beats chest, left arm raised high!
             drawForeArm(shoulder: (74, 56), elbow: (86, 42), fist: (59, 44), fistR: 7)
             drawForeArm(shoulder: (26, 56), elbow: (10, 62), fist: (18, 74), fistR: 7)
         case .grab:
-            // Holding an oak barrel low between paws!
             ctx.saveGState()
             ctx.translateBy(x: 11, y: 12)
             ctx.scaleBy(x: 0.72, y: 0.72)
@@ -448,7 +531,6 @@ enum Art {
             ctx.restoreGState()
             drawForeArm(shoulder: (26, 54), elbow: (14, 34), fist: (24, 24), fistR: 7)
         case .throwBarrel:
-            // Main arm sweeping forward (+x) after hurl
             drawForeArm(shoulder: (76, 58), elbow: (92, 54), fist: (90, 38), fistR: 8)
         case .fall, .ko:
             drawForeArm(shoulder: (26, 56), elbow: (8, 66), fist: (16, 80), fistR: 7)
@@ -458,7 +540,6 @@ enum Art {
         if pose == .fall || pose == .ko {
             ctx.restoreGState()
             if pose == .ko {
-                // Dazed star ring above knocked-out Gorilla
                 for i in 0..<3 {
                     let sx = 34 + CGFloat(i) * 16, sy = 76 + sin(CGFloat(i) * 1.4) * 5
                     fill(ctx, circle(sx, sy, 3.2), rgb(1.0, 0.9, 0.25))
@@ -495,15 +576,24 @@ enum Art {
     }
 
     private static func drawHeroSide(_ ctx: CGContext, pose: HeroPose, withHammer: Bool, hammerDown: Bool) {
-        let capRed = rgb(0.92, 0.18, 0.16)
-        let capDark = rgb(0.55, 0.08, 0.08)
-        let shirtRed = rgb(0.84, 0.18, 0.15)
-        let denimLit = rgb(0.28, 0.48, 0.88)
-        let denimDark = rgb(0.13, 0.22, 0.48)
-        let skin = rgb(0.96, 0.74, 0.56)
-        let skinShade = rgb(0.76, 0.52, 0.36)
-        let bootBrown = rgb(0.36, 0.20, 0.10)
-        let bootDark = rgb(0.18, 0.09, 0.04)
+        let capHi    = rgb(1.00, 0.38, 0.30)
+        let capRed   = rgb(0.88, 0.14, 0.13)
+        let capDark  = rgb(0.46, 0.06, 0.06)
+        let shirtLit = rgb(0.95, 0.24, 0.18)
+        let shirtDark = rgb(0.54, 0.08, 0.08)
+        let denimHi  = rgb(0.36, 0.58, 0.96)
+        let denimLit = rgb(0.24, 0.44, 0.84)
+        let denimDark = rgb(0.11, 0.19, 0.42)
+        let skinHi   = rgb(1.00, 0.83, 0.68)
+        let skin     = rgb(0.95, 0.72, 0.54)
+        let skinShade = rgb(0.72, 0.48, 0.33)
+        let gloveLit = rgb(0.98, 0.98, 1.00)
+        let gloveShade = rgb(0.72, 0.75, 0.82)
+        let bootLit  = rgb(0.48, 0.28, 0.14)
+        let bootBrown = rgb(0.32, 0.17, 0.08)
+        let bootDark = rgb(0.14, 0.07, 0.03)
+        let hairDark = rgb(0.22, 0.11, 0.06)
+        let hairLit  = rgb(0.38, 0.20, 0.10)
 
         let bob: CGFloat = (pose == .walk0 || pose == .jump) ? 1.5 : (pose == .hit ? -2 : 0)
         let tilt: CGFloat = pose == .hit ? -0.35 : 0
@@ -514,121 +604,168 @@ enum Art {
             ctx.translateBy(x: -24, y: -20)
         }
 
-        // Back arm (unless dual-wielding hammer)
+        // Back arm + glove (unless dual-wielding hammer)
         if !withHammer {
             let bArmPts: [(CGFloat, CGFloat)]
+            let bFist: (CGFloat, CGFloat)
             switch pose {
-            case .walk0: bArmPts = [(21, 31 + bob), (14, 24 + bob), (17, 21 + bob), (24, 28 + bob)]
-            case .walk1: bArmPts = [(21, 31 + bob), (29, 25 + bob), (32, 27 + bob), (25, 32 + bob)]
-            case .jump:  bArmPts = [(21, 32 + bob), (12, 27 + bob), (14, 24 + bob), (22, 28 + bob)]
-            default:     bArmPts = [(20, 31 + bob), (15, 22 + bob), (18, 20 + bob), (23, 28 + bob)]
+            case .walk0: bArmPts = [(21, 31 + bob), (14, 24 + bob), (17, 21 + bob), (24, 28 + bob)]; bFist = (15.5, 22.0 + bob)
+            case .walk1: bArmPts = [(21, 31 + bob), (29, 25 + bob), (32, 27 + bob), (25, 32 + bob)]; bFist = (31.0, 26.2 + bob)
+            case .jump:  bArmPts = [(21, 32 + bob), (12, 27 + bob), (14, 24 + bob), (22, 28 + bob)]; bFist = (13.0, 25.0 + bob)
+            default:     bArmPts = [(20, 31 + bob), (15, 22 + bob), (18, 20 + bob), (23, 28 + bob)]; bFist = (16.2, 20.5 + bob)
             }
-            fill(ctx, path(bArmPts), rgb(0.58, 0.10, 0.09))
-            stroke(ctx, path(bArmPts), ink, 1.1)
+            fill(ctx, path(bArmPts), shirtDark)
+            stroke(ctx, path(bArmPts), ink, 1.05)
+            fill(ctx, circle(bFist.0, bFist.1, 2.3), gloveShade)
+            stroke(ctx, circle(bFist.0, bFist.1, 2.3), ink, 0.9)
         }
 
-        // Legs & heavy leather work boots (feet planted around y = 4)
-        func drawLeg(hip: (CGFloat, CGFloat), foot: (CGFloat, CGFloat), dir: CGFloat, shade: Bool) {
-            let leg = path([(hip.0 - 4, hip.1), (hip.0 + 4, hip.1), (foot.0 + 3.5, foot.1 + 4), (foot.0 - 3.5, foot.1 + 4)])
-            linear(ctx, leg, shade ? [denimDark, rgb(0.08, 0.14, 0.34)] : [denimLit, denimDark],
-                   CGPoint(x: hip.0, y: hip.1), CGPoint(x: foot.0, y: foot.1 + 4))
-            stroke(ctx, leg, ink, 1.2)
-            let boot = rect(foot.0 - 3.5, foot.1, 8.5 * dir > 0 ? 8.5 : 8.5, 5.5, r: 2.0)
-            linear(ctx, boot, [bootBrown, bootDark], CGPoint(x: foot.0, y: foot.1 + 5), CGPoint(x: foot.0, y: foot.1))
-            stroke(ctx, boot, ink, 1.2)
-            // Thick boot sole
-            line(ctx, (foot.0 - 3.2, foot.1 + 0.6), (foot.0 + 4.8, foot.1 + 0.6), ink, 1.3)
+        // Tailored denim legs & stitched leather work boots (feet planted around y = 4)
+        func drawLeg(hip: (CGFloat, CGFloat), foot: (CGFloat, CGFloat), shade: Bool) {
+            let leg = path([(hip.0 - 4.2, hip.1), (hip.0 + 4.2, hip.1), (foot.0 + 3.6, foot.1 + 4.2), (foot.0 - 3.6, foot.1 + 4.2)])
+            linear(ctx, leg, shade ? [denimDark, rgb(0.07, 0.12, 0.28)] : [denimHi, denimLit, denimDark],
+                   CGPoint(x: hip.0 - 2, y: hip.1), CGPoint(x: foot.0 + 3, y: foot.1 + 4))
+            stroke(ctx, leg, ink, 1.15)
+            // Denim pant cuff & gold stitch
+            line(ctx, (foot.0 - 3.2, foot.1 + 5.2), (foot.0 + 3.2, foot.1 + 5.2), rgb(0.88, 0.72, 0.30, 0.65), 0.7)
+            let boot = bezier((foot.0 - 3.6, foot.1 + 0.8), [
+                ((foot.0 - 4.0, foot.1 + 4.8), (foot.0 - 1.0, foot.1 + 5.8), (foot.0 + 2.2, foot.1 + 5.2)),
+                ((foot.0 + 5.6, foot.1 + 4.8), (foot.0 + 6.4, foot.1 + 2.4), (foot.0 + 5.6, foot.1 + 0.6)),
+                ((foot.0 + 3.0, foot.1 + 0.1), (foot.0 - 1.5, foot.1 + 0.1), (foot.0 - 3.6, foot.1 + 0.8))
+            ])
+            linear(ctx, boot, shade ? [bootBrown, bootDark] : [bootLit, bootBrown, bootDark],
+                   CGPoint(x: foot.0, y: foot.1 + 5.5), CGPoint(x: foot.0 + 2, y: foot.1))
+            stroke(ctx, boot, ink, 1.15)
+            // Molded rubber lug sole
+            line(ctx, (foot.0 - 3.2, foot.1 + 0.6), (foot.0 + 5.3, foot.1 + 0.6), rgb(0.08, 0.05, 0.04), 1.35)
         }
 
         switch pose {
         case .walk0:
-            drawLeg(hip: (22, 20 + bob), foot: (15, 5), dir: 1, shade: true)
-            drawLeg(hip: (25, 20 + bob), foot: (31, 4), dir: 1, shade: false)
+            drawLeg(hip: (22, 20 + bob), foot: (15, 5), shade: true)
+            drawLeg(hip: (25, 20 + bob), foot: (31, 4), shade: false)
         case .walk1:
-            drawLeg(hip: (25, 20 + bob), foot: (17, 4), dir: 1, shade: true)
-            drawLeg(hip: (22, 20 + bob), foot: (28, 5), dir: 1, shade: false)
+            drawLeg(hip: (25, 20 + bob), foot: (17, 4), shade: true)
+            drawLeg(hip: (22, 20 + bob), foot: (28, 5), shade: false)
         case .jump:
-            drawLeg(hip: (21, 22 + bob), foot: (13, 10), dir: 1, shade: true)
-            drawLeg(hip: (26, 22 + bob), foot: (32, 9), dir: 1, shade: false)
+            drawLeg(hip: (21, 22 + bob), foot: (13, 10), shade: true)
+            drawLeg(hip: (26, 22 + bob), foot: (32, 9), shade: false)
         default:
-            drawLeg(hip: (20, 20 + bob), foot: (19, 4), dir: 1, shade: true)
-            drawLeg(hip: (26, 20 + bob), foot: (27, 4), dir: 1, shade: false)
+            drawLeg(hip: (20, 20 + bob), foot: (19, 4), shade: true)
+            drawLeg(hip: (26, 20 + bob), foot: (27, 4), shade: false)
         }
 
-        // Torso: red work shirt + denim overalls bib
-        let torso = bezier((17, 21 + bob), [
-            ((16, 31 + bob), (19, 36 + bob), (24, 36 + bob)),
-            ((29, 36 + bob), (32, 31 + bob), (31, 21 + bob)),
-            ((29, 18 + bob), (19, 18 + bob), (17, 21 + bob))
+        // Athletic torso: tailored crimson cotton work shirt + denim overalls bib
+        let torso = bezier((16.8, 21 + bob), [
+            ((15.8, 31 + bob), (19, 36.2 + bob), (24, 36.2 + bob)),
+            ((29, 36.2 + bob), (32.2, 31 + bob), (31.2, 21 + bob)),
+            ((29, 18 + bob), (19, 18 + bob), (16.8, 21 + bob))
         ])
-        linear(ctx, torso, [shirtRed, capDark], CGPoint(x: 20, y: 36 + bob), CGPoint(x: 28, y: 20 + bob))
-        stroke(ctx, torso, ink, 1.3)
+        linear(ctx, torso, [shirtLit, capRed, shirtDark], CGPoint(x: 19, y: 36 + bob), CGPoint(x: 29, y: 19 + bob))
+        stroke(ctx, torso, ink, 1.25)
 
-        let overalls = path([(18, 29 + bob), (22, 29 + bob), (22, 34 + bob), (25, 34 + bob), (25, 28 + bob),
-                             (30, 28 + bob), (31, 19 + bob), (17, 19 + bob)])
-        linear(ctx, overalls, [denimLit, denimDark], CGPoint(x: 24, y: 33 + bob), CGPoint(x: 24, y: 19 + bob))
-        stroke(ctx, overalls, ink, 1.2)
-        // Brass overall button
-        fill(ctx, circle(23.5, 28.5 + bob, 1.3), rgb(1.0, 0.85, 0.25))
-        stroke(ctx, circle(23.5, 28.5 + bob, 1.3), ink, 0.6)
+        let overalls = path([(17.8, 29.5 + bob), (21.6, 29.5 + bob), (21.6, 34.4 + bob), (25.2, 34.4 + bob), (25.2, 28.4 + bob),
+                             (30.4, 28.4 + bob), (31.2, 18.8 + bob), (16.8, 18.8 + bob)])
+        linear(ctx, overalls, [denimHi, denimLit, denimDark], CGPoint(x: 20, y: 34 + bob), CGPoint(x: 29, y: 19 + bob))
+        stroke(ctx, overalls, ink, 1.15)
+        // Overall pocket stitch & specular brass button
+        line(ctx, (19, 25 + bob), (28, 25 + bob), rgb(0.90, 0.74, 0.28, 0.55), 0.7)
+        radial(ctx, [rgb(1, 0.98, 0.78), rgb(0.95, 0.72, 0.14), rgb(0.55, 0.36, 0.04)],
+               center: CGPoint(x: 23.0, y: 29.1 + bob), radius: 1.8, clip: circle(23.5, 28.6 + bob, 1.35))
+        stroke(ctx, circle(23.5, 28.6 + bob, 1.35), ink, 0.55)
 
-        // Head & Facial Expression (profile facing +x)
-        let head = circle(24, 41 + bob, 7.2)
-        linear(ctx, head, [skin, skinShade], CGPoint(x: 22, y: 46 + bob), CGPoint(x: 27, y: 35 + bob))
-        stroke(ctx, head, ink, 1.3)
-        // Prominent nose + thick mustache + determined eye
-        let nose = circle(31.2, 40.5 + bob, 2.4)
-        linear(ctx, nose, [skin, skinShade], CGPoint(x: 31, y: 42 + bob), CGPoint(x: 32, y: 38 + bob))
-        stroke(ctx, nose, ink, 1.1)
-        let stache = bezier((25.5, 38 + bob), [((27.5, 39.2 + bob), (30.5, 39.0 + bob), (32.2, 37.3 + bob)),
-                                            ((29.8, 36.2 + bob), (27.0, 36.5 + bob), (25.5, 38 + bob))])
-        fill(ctx, stache, rgb(0.24, 0.13, 0.07))
-        fill(ctx, circle(27.6, 42.4 + bob, 1.2), ink)
-        fill(ctx, circle(27.9, 42.8 + bob, 0.4), rgb(1, 1, 1))
-        // Brown hair tuft at nape
-        fill(ctx, circle(17.8, 40 + bob, 2.4), rgb(0.26, 0.14, 0.08))
+        // Realistic sculpted head, ear, sideburn, expressive iris & mustache
+        let head = bezier((17.0, 41.2 + bob), [
+            ((16.8, 46.8 + bob), (20.8, 48.6 + bob), (25.0, 48.2 + bob)),
+            ((29.5, 47.8 + bob), (31.6, 44.2 + bob), (31.2, 39.2 + bob)),
+            ((30.8, 35.6 + bob), (27.6, 34.2 + bob), (24.0, 34.4 + bob)),
+            ((20.0, 34.6 + bob), (17.2, 37.2 + bob), (17.0, 41.2 + bob))
+        ])
+        linear(ctx, head, [skinHi, skin, skinShade], CGPoint(x: 22, y: 47 + bob), CGPoint(x: 28, y: 34.5 + bob))
+        stroke(ctx, head, ink, 1.2)
+        // Rosy cheek warmth
+        radial(ctx, [rgb(0.95, 0.42, 0.35, 0.32), rgb(0.95, 0.42, 0.35, 0)],
+               center: CGPoint(x: 26.2, y: 39.2 + bob), radius: 3.4)
+        // Ear & hair/sideburn
+        fill(ctx, ellipse(18.6, 40.4 + bob, 1.8, 2.5), skin)
+        stroke(ctx, ellipse(18.6, 40.4 + bob, 1.8, 2.5), ink, 0.9)
+        let hair = bezier((16.8, 42.5 + bob), [
+            ((15.4, 41.2 + bob), (15.6, 37.6 + bob), (17.6, 37.2 + bob)),
+            ((18.6, 38.0 + bob), (18.4, 41.0 + bob), (20.0, 42.6 + bob)),
+            ((18.6, 43.2 + bob), (17.4, 43.0 + bob), (16.8, 42.5 + bob))
+        ])
+        linear(ctx, hair, [hairLit, hairDark], CGPoint(x: 17, y: 43 + bob), CGPoint(x: 17, y: 37 + bob))
+        stroke(ctx, hair, ink, 0.85)
+        // Sideburn beside ear
+        fill(ctx, rect(19.8, 38.8 + bob, 1.8, 3.6, r: 0.7), hairDark)
 
-        // Workman Cap + visor + brass badge
-        let dome = bezier((16.5, 44.2 + bob), [((17.5, 51.5 + bob), (29, 51.5 + bob), (31, 44.2 + bob)),
-                                              ((26, 43.2 + bob), (20, 43.5 + bob), (16.5, 44.2 + bob))])
-        linear(ctx, dome, [rgb(1, 0.34, 0.28), capRed, capDark], CGPoint(x: 22, y: 51 + bob), CGPoint(x: 25, y: 43 + bob))
-        stroke(ctx, dome, ink, 1.3)
-        let visor = bezier((24, 44.3 + bob), [((28, 45.2 + bob), (34, 44.2 + bob), (35.5, 42.5 + bob)),
-                                            ((31, 42.2 + bob), (26, 42.8 + bob), (24, 44.3 + bob))])
-        fill(ctx, visor, capDark)
-        stroke(ctx, visor, ink, 1.2)
-        fill(ctx, circle(25.5, 46.8 + bob, 1.6), rgb(1, 0.92, 0.65))
-        stroke(ctx, circle(25.5, 46.8 + bob, 1.6), ink, 0.6)
+        // Sculpted nose & textured scalloped mustache
+        let nose = ellipse(31.1, 40.4 + bob, 2.6, 2.2)
+        linear(ctx, nose, [skinHi, skin, skinShade], CGPoint(x: 30.6, y: 41.8 + bob), CGPoint(x: 32.0, y: 38.5 + bob))
+        stroke(ctx, nose, ink, 1.05)
 
-        // Foreground Arm (or Sledgehammer Swing!)
+        let stache = bezier((24.6, 37.8 + bob), [
+            ((26.2, 39.4 + bob), (29.2, 39.5 + bob), (32.3, 37.8 + bob)),
+            ((32.5, 36.2 + bob), (30.6, 35.8 + bob), (29.6, 36.7 + bob)),
+            ((28.6, 35.7 + bob), (27.2, 35.8 + bob), (26.4, 36.6 + bob)),
+            ((25.5, 36.0 + bob), (24.4, 36.6 + bob), (24.6, 37.8 + bob))
+        ])
+        linear(ctx, stache, [hairLit, hairDark], CGPoint(x: 28, y: 39.4 + bob), CGPoint(x: 28, y: 36 + bob))
+        stroke(ctx, stache, ink, 0.9)
+
+        // Expressive eye (sclera, cobalt iris, pupil, specular glint, eyebrow)
+        fill(ctx, ellipse(27.5, 42.5 + bob, 1.35, 1.75), rgb(0.98, 0.99, 1.0))
+        stroke(ctx, ellipse(27.5, 42.5 + bob, 1.35, 1.75), ink, 0.65)
+        fill(ctx, ellipse(27.8, 42.4 + bob, 0.85, 1.2), rgb(0.14, 0.44, 0.92))
+        fill(ctx, circle(27.9, 42.4 + bob, 0.52), ink)
+        fill(ctx, circle(27.5, 43.0 + bob, 0.35), rgb(1, 1, 1))
+        line(ctx, (25.6, 44.6 + bob), (28.8, 44.3 + bob), hairDark, 1.0)
+
+        // Tailored Workman Cap with visor shadow, stitch seam & emblem
+        line(ctx, (23.6, 44.1 + bob), (31.0, 43.5 + bob), rgb(0.12, 0.04, 0.04, 0.32), 1.4) // brim cast shadow
+        let dome = bezier((16.2, 44.2 + bob), [((17.0, 52.0 + bob), (29.5, 52.0 + bob), (31.4, 44.2 + bob)),
+                                               ((26.2, 43.1 + bob), (19.8, 43.4 + bob), (16.2, 44.2 + bob))])
+        linear(ctx, dome, [capHi, capRed, capDark], CGPoint(x: 21, y: 51.5 + bob), CGPoint(x: 27, y: 43 + bob))
+        stroke(ctx, dome, ink, 1.25)
+        // Panel seam curve
+        let seam = bezier((21.5, 51.0 + bob), [((23.0, 48.0 + bob), (23.2, 45.5 + bob), (22.8, 43.6 + bob))], close: false)
+        stroke(ctx, seam, rgb(0.42, 0.05, 0.05, 0.5), 0.7)
+        let visor = bezier((23.8, 44.3 + bob), [((28.4, 45.3 + bob), (34.4, 44.3 + bob), (35.8, 42.4 + bob)),
+                                              ((31.2, 42.1 + bob), (26.2, 42.8 + bob), (23.8, 44.3 + bob))])
+        linear(ctx, visor, [capRed, capDark], CGPoint(x: 29, y: 45 + bob), CGPoint(x: 30, y: 42 + bob))
+        stroke(ctx, visor, ink, 1.15)
+        fill(ctx, circle(26.2, 47.0 + bob, 1.85), rgb(1, 0.98, 0.95))
+        stroke(ctx, circle(26.2, 47.0 + bob, 1.85), ink, 0.55)
+        fill(ctx, circle(26.2, 47.0 + bob, 0.9), capRed)
+
+        // Foreground Arm + White Work Glove (or Sledgehammer Swing)
         if withHammer {
             if hammerDown {
-                // Forward smash swing (+x)
                 let arm = path([(21, 32 + bob), (33, 29 + bob), (33, 24 + bob), (20, 27 + bob)])
-                linear(ctx, arm, [shirtRed, capDark], CGPoint(x: 24, y: 32 + bob), CGPoint(x: 24, y: 24 + bob))
+                linear(ctx, arm, [shirtLit, shirtDark], CGPoint(x: 24, y: 32 + bob), CGPoint(x: 24, y: 24 + bob))
                 stroke(ctx, arm, ink, 1.2)
-                fill(ctx, circle(34, 26.5 + bob, 2.8), skin)
-                stroke(ctx, circle(34, 26.5 + bob, 2.8), ink, 1.1)
-                // Handle & heavy iron head extended horizontally right
+                fill(ctx, circle(34, 26.5 + bob, 3.0), gloveLit)
+                stroke(ctx, circle(34, 26.5 + bob, 3.0), ink, 1.05)
                 let handle = rect(33, 25 + bob, 18, 3.2, r: 1.2)
                 linear(ctx, handle, [rgb(0.85, 0.62, 0.32), rgb(0.45, 0.28, 0.12)], CGPoint(x: 40, y: 29 + bob), CGPoint(x: 40, y: 24 + bob))
                 stroke(ctx, handle, ink, 1.1)
                 let headR = rect(47, 17 + bob, 11, 17, r: 2.5)
-                linear(ctx, headR, [rgb(0.75, 0.78, 0.85), rgb(0.24, 0.27, 0.34)], CGPoint(x: 48, y: 34 + bob), CGPoint(x: 56, y: 18 + bob))
-                stroke(ctx, headR, ink, 1.4)
-                line(ctx, (49, 32 + bob), (56, 32 + bob), rgb(1, 0.95, 0.75, 0.8), 1.4)
+                linear(ctx, headR, [rgb(0.84, 0.87, 0.94), rgb(0.44, 0.48, 0.56), rgb(0.20, 0.23, 0.30)],
+                       CGPoint(x: 48, y: 34 + bob), CGPoint(x: 56, y: 18 + bob))
+                stroke(ctx, headR, ink, 1.35)
+                line(ctx, (49, 32 + bob), (56, 32 + bob), rgb(1, 0.95, 0.78, 0.85), 1.4)
             } else {
-                // Overhead raised sledgehammer
                 let arm = path([(21, 32 + bob), (25, 44 + bob), (29, 43 + bob), (25, 30 + bob)])
-                linear(ctx, arm, [shirtRed, capDark], CGPoint(x: 21, y: 40 + bob), CGPoint(x: 28, y: 32 + bob))
+                linear(ctx, arm, [shirtLit, shirtDark], CGPoint(x: 21, y: 40 + bob), CGPoint(x: 28, y: 32 + bob))
                 stroke(ctx, arm, ink, 1.2)
-                fill(ctx, circle(27, 45 + bob, 2.7), skin)
-                stroke(ctx, circle(27, 45 + bob, 2.7), ink, 1.1)
+                fill(ctx, circle(27, 45 + bob, 2.9), gloveLit)
+                stroke(ctx, circle(27, 45 + bob, 2.9), ink, 1.05)
                 let handle = rect(25.2, 44 + bob, 3.4, 10, r: 1.2)
                 linear(ctx, handle, [rgb(0.85, 0.62, 0.32), rgb(0.45, 0.28, 0.12)], CGPoint(x: 25, y: 48 + bob), CGPoint(x: 29, y: 48 + bob))
                 stroke(ctx, handle, ink, 1.0)
                 let headR = rect(18, 49 + bob, 18, 9, r: 2.4)
-                linear(ctx, headR, [rgb(0.82, 0.85, 0.92), rgb(0.26, 0.29, 0.35)], CGPoint(x: 22, y: 58 + bob), CGPoint(x: 32, y: 49 + bob))
+                linear(ctx, headR, [rgb(0.86, 0.89, 0.95), rgb(0.45, 0.49, 0.56), rgb(0.22, 0.25, 0.32)],
+                       CGPoint(x: 22, y: 58 + bob), CGPoint(x: 32, y: 49 + bob))
                 stroke(ctx, headR, ink, 1.3)
             }
         } else {
@@ -641,10 +778,11 @@ enum Art {
             default:     fArm = [(21, 31 + bob), (27, 22 + bob), (30, 23 + bob), (24, 32 + bob)]; fist = (28.5, 22 + bob)
             }
             let ap = path(fArm)
-            linear(ctx, ap, [rgb(0.95, 0.26, 0.20), capDark], CGPoint(x: 22, y: 34 + bob), CGPoint(x: fist.0, y: fist.1))
+            linear(ctx, ap, [shirtLit, capRed, shirtDark], CGPoint(x: 22, y: 34 + bob), CGPoint(x: fist.0, y: fist.1))
             stroke(ctx, ap, ink, 1.2)
-            fill(ctx, circle(fist.0, fist.1, 2.5), skin)
-            stroke(ctx, circle(fist.0, fist.1, 2.5), ink, 1.1)
+            let glove = circle(fist.0, fist.1, 2.75)
+            linear(ctx, glove, [gloveLit, gloveShade], CGPoint(x: fist.0 - 1, y: fist.1 + 1.5), CGPoint(x: fist.0 + 1.5, y: fist.1 - 1.5))
+            stroke(ctx, glove, ink, 1.05)
         }
 
         if tilt != 0 { ctx.restoreGState() }
@@ -664,20 +802,19 @@ enum Art {
         let denimLit = rgb(0.28, 0.48, 0.88)
         let denimDark = rgb(0.13, 0.22, 0.48)
         let bootBrown = rgb(0.36, 0.20, 0.10)
-        let skin = rgb(0.96, 0.74, 0.56)
 
         let lFootY: CGFloat = alt ? 4 : 8
         let rFootY: CGFloat = alt ? 8 : 4
         let lHandY: CGFloat = alt ? 41 : 33
         let rHandY: CGFloat = alt ? 33 : 41
 
-        // Arms gripping ladder rails
+        // Arms gripping ladder rails with white work gloves
         for (ax, ay, sx) in [(13.5 as CGFloat, lHandY, 17.5 as CGFloat), (34.5, rHandY, 30.5)] {
             let ap = path([(sx, 32), (ax - 1.5, ay), (ax + 1.5, ay), (sx + (ax > 24 ? -2 : 2), 28)])
             linear(ctx, ap, [shirtRed, capDark], CGPoint(x: ax, y: ay), CGPoint(x: sx, y: 28))
             stroke(ctx, ap, ink, 1.2)
-            fill(ctx, circle(ax, ay, 2.3), skin)
-            stroke(ctx, circle(ax, ay, 2.3), ink, 1.0)
+            fill(ctx, circle(ax, ay, 2.5), rgb(0.96, 0.97, 1.0))
+            stroke(ctx, circle(ax, ay, 2.5), ink, 1.0)
         }
 
         // Legs & boots
@@ -713,66 +850,104 @@ enum Art {
     // MARK: - Damsel / Pauline
 
     static func drawDamsel(_ ctx: CGContext, frame: Int) {
-        let dressLit = rgb(1.0, 0.38, 0.68)
-        let dressMid = rgb(0.86, 0.16, 0.48)
-        let dressDark = rgb(0.45, 0.06, 0.24)
-        let hairLit = rgb(0.95, 0.72, 0.32)
-        let hairDark = rgb(0.62, 0.36, 0.10)
-        let skin = rgb(0.98, 0.78, 0.64)
+        let dressHi   = rgb(1.00, 0.62, 0.84)
+        let dressLit  = rgb(1.00, 0.36, 0.66)
+        let dressMid  = rgb(0.84, 0.14, 0.46)
+        let dressDark = rgb(0.42, 0.05, 0.22)
+        let hairHi    = rgb(1.00, 0.90, 0.56)
+        let hairLit   = rgb(0.96, 0.74, 0.30)
+        let hairDark  = rgb(0.58, 0.34, 0.08)
+        let skinHi    = rgb(1.00, 0.88, 0.78)
+        let skin      = rgb(0.98, 0.78, 0.64)
+        let skinShade = rgb(0.80, 0.56, 0.44)
 
         let bob: CGFloat = frame == 1 ? 1.5 : 0
-        // Shoes
+        // Slender legs & strappy pink heels
         for sx in [18.5 as CGFloat, 25.5] {
-            fill(ctx, rect(sx - 2.3, 4, 4.6, 4.5, r: 1.5), dressMid)
-            stroke(ctx, rect(sx - 2.3, 4, 4.6, 4.5, r: 1.5), ink, 1.0)
-            fill(ctx, rect(sx - 1.7, 8, 3.4, 7), skin)
+            let shoe = bezier((sx - 2.3, 4), [((sx - 2.4, 8), (sx + 2.4, 8), (sx + 2.3, 4)), ((sx + 1.5, 3.2), (sx - 1.5, 3.2), (sx - 2.3, 4))])
+            linear(ctx, shoe, [dressLit, dressDark], CGPoint(x: sx, y: 8), CGPoint(x: sx, y: 3.5))
+            stroke(ctx, shoe, ink, 0.95)
+            let calf = rect(sx - 1.75, 7.5, 3.5, 7.5)
+            linear(ctx, calf, [skinHi, skin, skinShade], CGPoint(x: sx - 1.5, y: 12), CGPoint(x: sx + 1.5, y: 10))
         }
-        // Flowing pleated skirt & bodice
-        let skirt = bezier((18, 28 + bob), [
-            ((14, 18 + bob), (11, 13 + bob), (11, 12 + bob)),
-            ((18, 10 + bob), (26, 10 + bob), (33, 12 + bob)),
-            ((33, 13 + bob), (30, 18 + bob), (26, 28 + bob))
+
+        // Voluminous wavy golden-blonde hair silhouette behind shoulders
+        let hairBack = bezier((13.0, 31 + bob), [
+            ((10.5, 44 + bob), (17, 52 + bob), (22, 51 + bob)),
+            ((27, 52 + bob), (33.5, 44 + bob), (31.0, 31 + bob)),
+            ((28.5, 29 + bob), (26.0, 31 + bob), (22, 31.5 + bob)),
+            ((18.0, 31 + bob), (15.5, 29 + bob), (13.0, 31 + bob))
         ])
-        linear(ctx, skirt, [dressLit, dressMid, dressDark], CGPoint(x: 20, y: 28 + bob), CGPoint(x: 26, y: 11 + bob))
-        stroke(ctx, skirt, ink, 1.3)
-        line(ctx, (19, 25 + bob), (16, 12.5 + bob), dressDark, 0.9)
-        line(ctx, (25, 25 + bob), (28, 12.5 + bob), dressDark, 0.9)
+        linear(ctx, hairBack, [hairHi, hairLit, hairDark], CGPoint(x: 18, y: 51 + bob), CGPoint(x: 26, y: 31 + bob))
+        stroke(ctx, hairBack, ink, 1.15)
+        for s in [-1.0 as CGFloat, 1.0] {
+            let lock = bezier((22 + s * 6, 46 + bob), [((22 + s * 9, 41 + bob), (22 + s * 7.5, 36 + bob), (22 + s * 8.2, 32 + bob))], close: false)
+            stroke(ctx, lock, hairHi, 1.0)
+        }
 
-        // White waist belt
-        fill(ctx, rect(17.5, 26 + bob, 9, 2.5, r: 1), rgb(1, 0.95, 0.98))
-        stroke(ctx, rect(17.5, 26 + bob, 9, 2.5, r: 1), ink, 0.8)
+        // Multi-pleated satin rose-pink evening skirt
+        let skirt = bezier((17.8, 28 + bob), [
+            ((13.8, 18 + bob), (10.5, 13 + bob), (10.8, 11.8 + bob)),
+            ((18, 9.8 + bob), (26, 9.8 + bob), (33.2, 11.8 + bob)),
+            ((33.5, 13 + bob), (30.2, 18 + bob), (26.2, 28 + bob))
+        ])
+        linear(ctx, skirt, [dressHi, dressLit, dressMid, dressDark],
+               CGPoint(x: 17, y: 27 + bob), CGPoint(x: 29, y: 11 + bob))
+        ctx.saveGState()
+        ctx.addPath(skirt); ctx.clip()
+        for px in stride(from: -1.0 as CGFloat, through: 1.0, by: 0.4) {
+            line(ctx, (22 + px * 3.8, 27 + bob), (22 + px * 9.5, 11 + bob),
+                 px < 0 ? rgb(1, 0.72, 0.88, 0.42) : rgb(0.32, 0.03, 0.16, 0.45), 1.15)
+        }
+        ctx.restoreGState()
+        stroke(ctx, skirt, ink, 1.2)
 
-        // Upper bodice
-        let bodice = path([(17, 36 + bob), (27, 36 + bob), (26, 28 + bob), (18, 28 + bob)])
-        linear(ctx, bodice, [dressLit, dressMid], CGPoint(x: 22, y: 36 + bob), CGPoint(x: 22, y: 28 + bob))
-        stroke(ctx, bodice, ink, 1.2)
+        // Tailored white silk waist belt & bow knot
+        fill(ctx, rect(17.3, 26.2 + bob, 9.4, 2.6, r: 1.1), rgb(1, 0.97, 0.99))
+        stroke(ctx, rect(17.3, 26.2 + bob, 9.4, 2.6, r: 1.1), ink, 0.75)
 
-        // Waving arms
-        let armUpY: CGFloat = frame == 1 ? 45 : 39
-        line(ctx, (17, 34 + bob), (10, armUpY + bob), skin, 3.2)
-        line(ctx, (17, 34 + bob), (10, armUpY + bob), ink, 0.9)
-        fill(ctx, circle(10, armUpY + bob, 2.0), skin)
-        line(ctx, (27, 34 + bob), (34, frame == 0 ? 44 : 38 + bob), skin, 3.2)
-        fill(ctx, circle(34, frame == 0 ? 44 : 38 + bob, 2.0), skin)
+        // Satin fitted bodice
+        let bodice = path([(16.8, 36.2 + bob), (27.2, 36.2 + bob), (26.2, 28.2 + bob), (17.8, 28.2 + bob)])
+        linear(ctx, bodice, [dressHi, dressLit, dressMid], CGPoint(x: 19, y: 36 + bob), CGPoint(x: 26, y: 28 + bob))
+        stroke(ctx, bodice, ink, 1.15)
 
-        // Sculpted wavy hair behind & head
-        let hairBack = bezier((14, 34 + bob), [((12, 46 + bob), (20, 51 + bob), (22, 50 + bob)),
-                                              ((24, 51 + bob), (32, 46 + bob), (30, 34 + bob)),
-                                              ((27, 32 + bob), (17, 32 + bob), (14, 34 + bob))])
-        linear(ctx, hairBack, [hairLit, hairDark], CGPoint(x: 22, y: 50 + bob), CGPoint(x: 22, y: 33 + bob))
-        stroke(ctx, hairBack, ink, 1.2)
+        // Slender articulated waving arms + hands
+        let lY: CGFloat = (frame == 1 ? 45 : 39) + bob
+        let rY: CGFloat = (frame == 0 ? 44 : 38) + bob
+        for (sx, ex, ey) in [(17.0 as CGFloat, 10.0 as CGFloat, lY), (27.0, 34.0, rY)] {
+            line(ctx, (sx, 34 + bob), (ex, ey), ink, 3.8)
+            line(ctx, (sx, 34 + bob), (ex, ey), skin, 2.7)
+            line(ctx, (sx, 34.6 + bob), (ex, ey + 0.5), skinHi, 0.9)
+            fill(ctx, circle(ex, ey, 1.9), skin)
+            stroke(ctx, circle(ex, ey, 1.9), ink, 0.7)
+        }
 
-        fill(ctx, circle(22, 41 + bob, 5.5), skin)
-        stroke(ctx, circle(22, 41 + bob, 5.5), ink, 1.1)
-        // Eyes + lipstick smile
-        fill(ctx, circle(20, 41.8 + bob, 0.95), ink)
-        fill(ctx, circle(24, 41.8 + bob, 0.95), ink)
-        line(ctx, (20.2, 38.6 + bob), (23.8, 38.6 + bob), dressMid, 1.2)
-        // Bangs curl
-        let bangs = bezier((16.5, 43 + bob), [((19, 48 + bob), (26, 47 + bob), (27.5, 42.5 + bob)),
-                                            ((24, 44.5 + bob), (20, 44.5 + bob), (16.5, 43 + bob))])
-        fill(ctx, bangs, hairLit)
-        stroke(ctx, bangs, ink, 0.9)
+        // Neck, sculpted face, cobalt eyes, rosy cheeks & pearl earrings
+        fill(ctx, rect(20.6, 35.5 + bob, 2.8, 3.0), skinShade)
+        let face = ellipse(22, 41.2 + bob, 5.4, 5.8)
+        linear(ctx, face, [skinHi, skin, skinShade], CGPoint(x: 20, y: 45 + bob), CGPoint(x: 25, y: 36 + bob))
+        stroke(ctx, face, ink, 1.05)
+        radial(ctx, [rgb(0.98, 0.45, 0.58, 0.30), rgb(0.98, 0.45, 0.58, 0)],
+               center: CGPoint(x: 18.8, y: 40 + bob), radius: 2.0)
+        radial(ctx, [rgb(0.98, 0.45, 0.58, 0.30), rgb(0.98, 0.45, 0.58, 0)],
+               center: CGPoint(x: 25.2, y: 40 + bob), radius: 2.0)
+        // Pearl stud earrings
+        fill(ctx, circle(16.6, 40.2 + bob, 0.95), rgb(1, 0.98, 0.92))
+        fill(ctx, circle(27.4, 40.2 + bob, 0.95), rgb(1, 0.98, 0.92))
+        // Expressive eyes + lashes + lipstick smile
+        for ex in [19.9 as CGFloat, 24.1] {
+            fill(ctx, ellipse(ex, 41.8 + bob, 1.1, 1.25), rgb(1, 1, 1))
+            fill(ctx, circle(ex, 41.7 + bob, 0.72), rgb(0.16, 0.48, 0.94))
+            fill(ctx, circle(ex, 41.7 + bob, 0.35), ink)
+            fill(ctx, circle(ex - 0.25, 42.1 + bob, 0.22), rgb(1, 1, 1))
+            line(ctx, (ex - 1.1, 42.8 + bob), (ex + 1.1, 42.8 + bob), ink, 0.65)
+        }
+        line(ctx, (20.4, 38.4 + bob), (23.6, 38.4 + bob), dressMid, 1.2)
+        // Glossy front bangs framing forehead
+        let bangs = bezier((16.4, 43.2 + bob), [((19, 48.5 + bob), (26.2, 47.6 + bob), (27.6, 42.6 + bob)),
+                                              ((24, 44.8 + bob), (20, 44.8 + bob), (16.4, 43.2 + bob))])
+        linear(ctx, bangs, [hairHi, hairLit], CGPoint(x: 20, y: 48 + bob), CGPoint(x: 24, y: 43 + bob))
+        stroke(ctx, bangs, ink, 0.85)
     }
 
     static func drawHelpCallout(_ ctx: CGContext) {
@@ -1228,14 +1403,23 @@ enum Art {
             rivets(ctx, [(110 + CGFloat(i) * 98, 45)], r: 5.5)
         }
 
-        let font = CTFontCreateWithName("AvenirNextCondensed-Heavy" as CFString, 172, nil)
-        let attr = NSAttributedString(string: "KILLER GORILLA", attributes: [
-            NSAttributedString.Key(kCTFontAttributeName as String): font,
-            NSAttributedString.Key(kCTKernAttributeName as String): 8
-        ])
-        let ctLine = CTLineCreateWithAttributedString(attr)
-        let w = CTLineGetTypographicBounds(ctLine, nil, nil, nil)
-        let origin = CGPoint(x: (1200 - CGFloat(w)) / 2 + 4, y: 82)
+        var fontSize: CGFloat = 136
+        let kern: CGFloat = 5
+        func makeLogoLine(_ size: CGFloat) -> (CTLine, Double) {
+            let f = CTFontCreateWithName("AvenirNextCondensed-Heavy" as CFString, size, nil)
+            let attr = NSAttributedString(string: "KILLER GORILLA", attributes: [
+                NSAttributedString.Key(kCTFontAttributeName as String): f,
+                NSAttributedString.Key(kCTKernAttributeName as String): kern
+            ])
+            let line = CTLineCreateWithAttributedString(attr)
+            return (line, CTLineGetTypographicBounds(line, nil, nil, nil))
+        }
+        var (ctLine, w) = makeLogoLine(fontSize)
+        if w > 1060 {
+            fontSize = floor(fontSize * CGFloat(1060.0 / w))
+            (ctLine, w) = makeLogoLine(fontSize)
+        }
+        let origin = CGPoint(x: (1200 - CGFloat(w)) / 2, y: 88)
 
         // Outer amber-red glow & thick ink border
         ctx.saveGState()

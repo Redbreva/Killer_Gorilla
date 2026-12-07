@@ -29,6 +29,7 @@ final class InputManager {
     var mousePoint: CGPoint?
     var mouseLeft = false
     var mouseRight = false
+    var isInGameplay = false
     private var mouseClicked = false
     private var mouseSteerActive = false
 
@@ -109,8 +110,12 @@ final class InputManager {
 
     func mouseMoved(to p: CGPoint, delta: CGFloat) {
         mousePoint = p
-        if delta > 2 {
-            mouseSteerActive = true
+        if isInGameplay {
+            if delta > 18 {
+                mouseSteerActive = true
+                lastDevice = .mouse
+            }
+        } else if delta > 2 {
             lastDevice = .mouse
         }
     }
@@ -119,9 +124,11 @@ final class InputManager {
         if which == 0 { mouseLeft = down } else { mouseRight = down }
         if down {
             mouseClicked = true
-            mouseSteerActive = true
-            queuedJump = true
             lastDevice = .mouse
+            if isInGameplay {
+                mouseSteerActive = true
+                queuedJump = true
+            }
         }
     }
 
@@ -178,7 +185,9 @@ final class InputManager {
             let dx = target.x - heroLogicalPos.x
             let dy = target.y - heroLogicalPos.y
             if abs(dx) > 6.0 { moveX = max(-1.0, min(1.0, dx / 20.0)) }
-            if dy < -28.0 { moveY = -1.0 } else if dy > 28.0 { moveY = 1.0 }
+            if abs(dx) < 24.0 {
+                if dy < -28.0 { moveY = -1.0 } else if dy > 28.0 { moveY = 1.0 }
+            }
         }
 
         if let pad = controller?.extendedGamepad {
@@ -190,7 +199,7 @@ final class InputManager {
             var used = false
             let lx = Double(pad.leftThumbstick.xAxis.value)
             let ly = Double(pad.leftThumbstick.yAxis.value)
-            if abs(lx) > 0.22 || abs(ly) > 0.22 {
+            if abs(lx) > 0.25 || abs(ly) > 0.25 {
                 if abs(lx) > abs(ly) { moveX = lx > 0 ? 1.0 : -1.0 } else { moveY = ly > 0 ? -1.0 : 1.0 }
                 used = true
             }

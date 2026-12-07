@@ -1,4 +1,4 @@
-# Killer Gorilla (macOS Native Edition) — v1.1
+# Killer Gorilla (macOS Native Edition) — v1.2
 
 A standalone native macOS arcade reimagining of the Acornsoft BBC Micro classic **Killer Gorilla** (*Donkey Kong* arcade), built in Swift with **AppKit**, **Metal**, **AVAudioEngine**, **GameController**, and **CoreHaptics** — with zero external dependencies.
 
@@ -12,15 +12,16 @@ A standalone native macOS arcade reimagining of the Acornsoft BBC Micro classic 
 |---|---|---|
 | ![75M Elevator Tower](docs/04_elevators.png) | ![100M Rivet Summit](docs/05_rivets.png) | ![Arcade CRT](docs/10_crt.png) |
 
-| 8-Colour Micro |
+| BBC Micro |
 |---|
-| ![8-Colour Micro](docs/11_micro.png) |
+| ![BBC Micro](docs/11_micro.png) |
 
 ## Downloads
 
 | Release | What | Files |
 |---|---|---|
-| **v1.1** | Current version (this code) | `Killer-Gorilla-v1.1-macOS-arm64.dmg`, `Killer-Gorilla-v1.1-macOS-arm64.zip` |
+| **v1.2** | Current version (this code) | `Killer-Gorilla-v1.2-macOS-arm64.dmg`, `Killer-Gorilla-v1.2-macOS-arm64.zip` |
+| **v1.1** | Previous release | `Killer-Gorilla-v1.1-macOS-arm64.dmg`, `Killer-Gorilla-v1.1-macOS-arm64.zip` |
 | **v1.0** | First release | `Killer-Gorilla-v1.0-macOS-arm64.dmg`, `Killer-Gorilla-v1.0-macOS-arm64.zip` |
 
 Both are on the [Releases](../../releases) page. The app is ad hoc signed, not notarised: the first time, right-click **Killer Gorilla.app** and choose **Open** (or allow it in **System Settings › Privacy & Security**).
@@ -29,15 +30,15 @@ Both are on the [Releases](../../releases) page. The app is ad hoc signed, not n
 
 ### Visual & Audio Presentation
 
-Rebuilt around an HDR Metal pipeline (`rgba16Float` scene buffer, 6-level Gaussian bloom, ACES filmic tone mapping) and high-resolution procedural Core Graphics vector art:
+Rebuilt around an HDR Metal pipeline (`rgba16Float` scene buffer, 6-level Gaussian bloom, ACES filmic tone mapping) pairing high-resolution 3D CG character art with an authentic 1981 arcade / BBC Micro 8-bit sprite set:
 
-- **Illustrated Procedural Characters & Props**: Sculpted anatomical Killer Gorilla poses (`idle`, `beatingChest`, `grabbingBarrel`, `throwingBarrel`, `falling`, `knockedOut`), detailed workman Hero (`walk`, `climb`, `jump`, two-handed `hammer` swing), Pauline + `"HELP!"` callouts, riveted Warren-truss steel I-beams, oak & plasma barrels, animated oil drum & foundry furnace flames, coiled springs, and golden structural rivets.
+- **High-Resolution 3D CG Characters & Props (Modern HD)**: Detailed 3D-rendered Killer Gorilla poses (`idle`, `beatingChest`, `grabbingBarrel`, `throwingBarrel`, `falling`, `knockedOut`), Hero workman (`walk`, `climb`, `jump`, `hammer` swing), and Pauline + `"HELP!"` callouts alongside riveted Warren-truss steel girders, oak & plasma barrels, animated oil drum & foundry furnace flames, coiled springs, and golden structural rivets.
 - **Nocturnal Skyline & Dynamic Lighting**: Procedural metropolitan skyline, sweeping industrial searchlights, foundry catwalks, drifting embers, and up to 6 dynamic point lights illuminating the backdrop from flames, golden hammer swings, fireballs, and explosions.
 - **Three Display Modes** (`G` key or Display menu):
-  - **Modern HD** — HDR bloom, subtle edge chromatic aberration, vignette, and fine film grain
-  - **Arcade CRT** — barrel curvature, scanlines, RGB aperture grille mask, and phosphor glow
-  - **8-Colour Micro** — 320×256 ordered Bayer dithering into the authentic 8-colour BBC Micro primary palette
-- **Real-Time 48 kHz Chip Synthesiser**: Band-limited polyBLEP square and LFSR-noise voices with hall reverb, original arcade title theme, hammer power-up rhythm pulse, and authentic stage fanfares.
+  - **Modern HD** — high-resolution 3D CG characters, HDR bloom, dynamic lighting, subtle edge chromatic aberration, vignette, and fine film grain
+  - **Arcade CRT** — authentic 1981 arcade / BBC Micro 8-bit pixel sprites with nearest-neighbor crispness, barrel curvature, scanlines, RGB aperture grille mask, and phosphor glow
+  - **BBC Micro** — authentic 1981 arcade / BBC Micro 8-bit pixel sprites on a jet-black arcade playfield with crisp nearest-neighbor scaling
+- **Real-Time 48 kHz Chip Synthesiser**: Band-limited polyBLEP square, warm low-pass filtered triangle & sine voices, and LFSR-noise percussion with hall reverb, lower-register arcade title theme, warm hammer power-up pulse, and authentic stage fanfares.
 
 ### Classic Arcade Gameplay (`KillerGorillaCore`)
 
@@ -55,7 +56,7 @@ Rebuilt around an HDR Metal pipeline (`rgba16Float` scene buffer, 6-level Gaussi
 
 ## User Guide
 
-The illustrated user guide, `Killer_Gorilla_UserGuide.pdf`, is packed beside the app in the release downloads (from the next release on).
+The illustrated user guide, `Killer_Gorilla_UserGuide.pdf`, is packed beside the app in the release downloads.
 
 It is built from `docs/guide/Killer_Gorilla_UserGuide.md` by `python3 docs/guide/build_guide.py` (it needs `wordcraft-cli`, and Swift to check the page layout). Edit the Markdown, not the PDF: the PDF is not kept in the repository, and `./package_release.sh` rebuilds it.
 
@@ -77,7 +78,7 @@ open ~/Developer/Builds/Killer_Gorilla/"Killer Gorilla.app"
 Make release packages (DMG, zip, checksums in `~/Developer/Builds/Killer_Gorilla/dist/`):
 
 ```zsh
-./package_release.sh 1.1
+./package_release.sh 1.2
 ```
 
 ### Render Screenshots & Icon

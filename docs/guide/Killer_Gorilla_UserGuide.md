@@ -1,31 +1,31 @@
 ---
 title: Killer Gorilla
-subtitle: macOS Native Edition, version 1.1
+subtitle: macOS Native Edition, version 1.2
 cover: ../11_micro.png
-cover_alt: 8-Colour Micro mode
+cover_alt: BBC Micro mode
 palette: 4E3524 8D6239 F2E9E0
 ---
 A native macOS reworking of the BBC Micro classic Killer Gorilla, the home-micro take on the Donkey Kong arcade game, built in Swift with AppKit, Metal, AVFoundation, GameController and CoreHaptics — zero external dependencies.
 
-You climb the girders, jump the rolling barrels and swing your hammer to reach Pauline at the top, with the gorilla throwing everything it can down at you. Play in the chunky 8-Colour Micro mode, or switch at any time to Modern HD or an Arcade CRT.
+You climb the girders, jump the rolling barrels and swing your hammer to reach Pauline at the top, with the gorilla throwing everything it can down at you. Play in the authentic BBC Micro 8-bit mode, or switch at any time to Modern HD or an Arcade CRT.
 
 # Gallery
 
 | ![Title screen](../00_title.png) | ![25M Girder Site](../02_girders.png) | ![50M Conveyor Foundry](../03_foundry.png) |
 |---|---|---|
 | ![75M Elevator Tower](../04_elevators.png) | ![100M Rivet Summit](../05_rivets.png) | ![Arcade CRT](../10_crt.png) |
-| ![8-Colour Micro](../11_micro.png) |  |  |
+| ![BBC Micro](../11_micro.png) |  |  |
 
 # Visual & Audio Presentation
 
-Rebuilt around an HDR Metal pipeline (rgba16Float scene buffer, 6-level Gaussian bloom, ACES filmic tone mapping) and high-resolution procedural Core Graphics vector art:
-- **Illustrated Procedural Characters & Props**: Sculpted anatomical Killer Gorilla poses (idle, beatingChest, grabbingBarrel, throwingBarrel, falling, knockedOut), detailed workman Hero (walk, climb, jump, two-handed hammer swing), Pauline + "HELP!" callouts, riveted Warren-truss steel I-beams, oak & plasma barrels, animated oil drum & foundry furnace flames, coiled springs, and golden structural rivets.
+Rebuilt around an HDR Metal pipeline (rgba16Float scene buffer, 6-level Gaussian bloom, ACES filmic tone mapping) pairing high-resolution 3D CG character art with an authentic 1981 arcade / BBC Micro 8-bit sprite set:
+- **High-Resolution 3D CG Characters & Props (Modern HD)**: Detailed 3D-rendered Killer Gorilla poses (idle, beatingChest, grabbingBarrel, throwingBarrel, falling, knockedOut), Hero workman (walk, climb, jump, hammer swing), and Pauline + "HELP!" callouts alongside riveted Warren-truss steel girders, oak & plasma barrels, animated oil drum & foundry furnace flames, coiled springs, and golden structural rivets.
 - **Nocturnal Skyline & Dynamic Lighting**: Procedural metropolitan skyline, sweeping industrial searchlights, foundry catwalks, drifting embers, and up to 6 dynamic point lights illuminating the backdrop from flames, golden hammer swings, fireballs, and explosions.
 - **Three Display Modes** (G key or Display menu):
-  - **Modern HD** — HDR bloom, subtle edge chromatic aberration, vignette, and fine film grain
-  - **Arcade CRT** — barrel curvature, scanlines, RGB aperture grille mask, and phosphor glow
-  - **8-Colour Micro** — 320×256 ordered Bayer dithering into the authentic 8-colour BBC Micro primary palette
-- **Real-Time 48 kHz Chip Synthesiser**: Band-limited polyBLEP square and LFSR-noise voices with hall reverb, original arcade title theme, hammer power-up rhythm pulse, and authentic stage fanfares.
+  - **Modern HD** — high-resolution 3D CG characters, HDR bloom, dynamic lighting, subtle edge chromatic aberration, vignette, and fine film grain
+  - **Arcade CRT** — authentic 1981 arcade / BBC Micro 8-bit pixel sprites with nearest-neighbor crispness, barrel curvature, scanlines, RGB aperture grille mask, and phosphor glow
+  - **BBC Micro** — authentic 1981 arcade / BBC Micro 8-bit pixel sprites on a jet-black arcade playfield with crisp nearest-neighbor scaling
+- **Real-Time 48 kHz Chip Synthesiser**: Band-limited polyBLEP square, warm low-pass filtered triangle & sine voices, and LFSR-noise percussion with hall reverb, lower-register arcade title theme, warm hammer power-up pulse, and authentic stage fanfares.
 
 # Classic Arcade Gameplay (KillerGorillaCore)
 - **All 4 Classic Stages Cycling Across Endless Rounds**:
@@ -57,7 +57,7 @@ open ~/Developer/Builds/Killer_Gorilla/"Killer Gorilla.app"
 Make release packages (DMG, zip, checksums in `~/Developer/Builds/Killer_Gorilla/dist/`):
 
 ```
-./package_release.sh 1.1
+./package_release.sh 1.2
 ```
 
 ## Render Screenshots & Icon

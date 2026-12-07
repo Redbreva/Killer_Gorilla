@@ -2,9 +2,9 @@ import AVFoundation
 import Foundation
 import os
 
-/// Real-time 48 kHz chip synthesiser: polyBLEP square and LFSR-noise voices with reverb.
+/// Real-time 48 kHz chip synthesiser: polyBLEP square, warm triangle/sine and LFSR-noise voices with reverb.
 final class AudioEngine {
-    enum Wave: UInt8 { case square, noise, periodic }
+    enum Wave: UInt8 { case square, triangle, sine, noise, periodic }
 
     struct Voice {
         var active = false
@@ -165,16 +165,16 @@ final class AudioEngine {
     }
 
     func stageStart() {
-        for (i, f) in [261.63, 329.63, 392.0, 523.25, 659.25].enumerated() {
-            play(Voice(active: true, wave: .square, delay: Double(i) * 0.07, dur: 0.12, f0: f, f1: f,
-                       vol: 0.13, duty: 0.25, lpCoef: 0.5))
+        for (i, f) in [196.00, 261.63, 329.63, 392.0, 523.25].enumerated() {
+            play(Voice(active: true, wave: .triangle, delay: Double(i) * 0.075, dur: 0.14, f0: f, f1: f,
+                       vol: 0.17, lpCoef: 0.24))
         }
     }
 
     func stageClear() {
-        for (i, f) in [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5].enumerated() {
-            play(Voice(active: true, wave: .square, delay: Double(i) * 0.08, dur: 0.14, f0: f, f1: f,
-                       vol: 0.14, duty: 0.25, lpCoef: 0.5))
+        for (i, f) in [261.63, 329.63, 392.0, 523.25, 392.0, 523.25].enumerated() {
+            play(Voice(active: true, wave: .triangle, delay: Double(i) * 0.085, dur: 0.16, f0: f, f1: f,
+                       vol: 0.18, lpCoef: 0.24))
         }
     }
 
@@ -230,11 +230,11 @@ final class AudioEngine {
             hammerTimer -= Double(frames) * dt
             if hammerTimer <= 0 {
                 hammerTimer += 0.135
-                let notes = [523.25, 659.25, 783.99, 659.25]
+                let notes = [261.63, 329.63, 392.00, 329.63]
                 let f = notes[hammerBeat % notes.count]
                 hammerBeat += 1
                 if let i = voices.firstIndex(where: { !$0.active }) {
-                    voices[i] = Voice(active: true, wave: .square, dur: 0.09, f0: f, f1: f * 1.02, vol: 0.085, curve: 1.2, duty: 0.25, lpCoef: 0.45)
+                    voices[i] = Voice(active: true, wave: .triangle, dur: 0.11, f0: f, f1: f * 1.01, vol: 0.13, curve: 1.2, lpCoef: 0.22)
                 }
             }
         } else {
@@ -266,6 +266,15 @@ final class AudioEngine {
                     v.phase += f * dt
                     if v.phase >= 1 { v.phase -= 1 }
                     s = polyBlepSquare(phase: v.phase, inc: f * dt, duty: v.duty)
+                case .triangle:
+                    v.phase += f * dt
+                    if v.phase >= 1 { v.phase -= 1 }
+                    let tri = 1.0 - 4.0 * abs(v.phase - 0.5)
+                    s = tri * 0.78 + sin(v.phase * 2.0 * .pi) * 0.22
+                case .sine:
+                    v.phase += f * dt
+                    if v.phase >= 1 { v.phase -= 1 }
+                    s = sin(v.phase * 2.0 * .pi)
                 case .noise, .periodic:
                     v.phase += f * dt
                     while v.phase >= 1 {
@@ -359,6 +368,7 @@ struct VoiceConfig {
     var release: Double
     var pan: Double
     var vibrato: Double = 0
+    var lpCoef: Double = 0.22
 }
 
 struct MusicVoice {
@@ -393,7 +403,8 @@ struct MusicVoice {
         if cfg.vibrato > 0 && t > 0.15 { f *= 1 + cfg.vibrato * sin(t * 2 * .pi * 5.5) }
         phase += f * dt
         var s: Double
-        if cfg.wave == .square {
+        switch cfg.wave {
+        case .square:
             if phase >= 1 { phase -= floor(phase) }
             var v = phase < cfg.duty ? 1.0 : -1.0
             let inc = f * dt
@@ -407,7 +418,14 @@ struct MusicVoice {
             if p2 < 0 { p2 += 1 }
             v -= blep(p2)
             s = v
-        } else {
+        case .triangle:
+            if phase >= 1 { phase -= floor(phase) }
+            let tri = 1.0 - 4.0 * abs(phase - 0.5)
+            s = tri * 0.75 + sin(phase * 2.0 * .pi) * 0.25
+        case .sine:
+            if phase >= 1 { phase -= floor(phase) }
+            s = sin(phase * 2.0 * .pi)
+        case .noise, .periodic:
             while phase >= 1 {
                 phase -= 1
                 let fb = (lfsr ^ (lfsr >> 1)) & 1
@@ -416,7 +434,7 @@ struct MusicVoice {
             }
             s = out
         }
-        lp += (s - lp) * 0.55
+        lp += (s - lp) * cfg.lpCoef
         return lp * level * cfg.volume
     }
 }
@@ -446,7 +464,11 @@ struct Song {
         return (octave + 1) * 12 + semis
     }
 
-    /// Original brassy steel-yard arcade anthem for KILLER GORILLA.
+    static func transpose(_ notes: [Int], by semitones: Int) -> [Int] {
+        notes.map { $0 > 0 ? max(1, $0 + semitones) : $0 }
+    }
+
+    /// Warm steel-yard arcade anthem for KILLER GORILLA (octave-lower, triangle/sine voices).
     static let title: Song = {
         let lead = """
         C5 - G4 - A4 - Bb4 - | C5 - - - G4 - E4 - | F4 - G4 - A4 - C5 - | G4 - - - . . . . |
@@ -463,11 +485,11 @@ struct Song {
         let drums = String(repeating: "x . . x . . x . | ", count: 16)
         return Song(
             stepDuration: 60.0 / 136.0 / 2.0,
-            tracks: [parse(lead), parse(bass), parse(drums).map { $0 == 100 ? 96 : $0 }],
+            tracks: [transpose(parse(lead), by: -12), parse(bass), parse(drums).map { $0 == 100 ? 96 : $0 }],
             voices: [
-                VoiceConfig(wave: .square, duty: 0.25, volume: 0.14, decay: 0.22, sustain: 0.55, release: 0.08, pan: -0.1, vibrato: 0.006),
-                VoiceConfig(wave: .square, duty: 0.5, volume: 0.13, decay: 0.10, sustain: 0.4, release: 0.04, pan: 0.1),
-                VoiceConfig(wave: .noise, duty: 0.5, volume: 0.08, decay: 0.04, sustain: 0.0, release: 0.02, pan: 0)
+                VoiceConfig(wave: .triangle, duty: 0.5, volume: 0.22, decay: 0.22, sustain: 0.58, release: 0.10, pan: -0.1, vibrato: 0.004, lpCoef: 0.18),
+                VoiceConfig(wave: .sine, duty: 0.5, volume: 0.20, decay: 0.12, sustain: 0.45, release: 0.06, pan: 0.1, lpCoef: 0.16),
+                VoiceConfig(wave: .noise, duty: 0.5, volume: 0.055, decay: 0.04, sustain: 0.0, release: 0.02, pan: 0, lpCoef: 0.20)
             ])
     }()
 
@@ -476,10 +498,10 @@ struct Song {
         let bass = "C2 - - - - - G1 - - - - - C2 - - - . . . ."
         return Song(
             stepDuration: 60.0 / 112.0 / 2.0,
-            tracks: [parse(lead), parse(bass)],
+            tracks: [transpose(parse(lead), by: -12), parse(bass)],
             voices: [
-                VoiceConfig(wave: .square, duty: 0.5, volume: 0.15, decay: 0.28, sustain: 0.5, release: 0.18, pan: 0),
-                VoiceConfig(wave: .square, duty: 0.25, volume: 0.12, decay: 0.2, sustain: 0.45, release: 0.18, pan: 0)
+                VoiceConfig(wave: .triangle, duty: 0.5, volume: 0.20, decay: 0.28, sustain: 0.55, release: 0.20, pan: 0, lpCoef: 0.16),
+                VoiceConfig(wave: .sine, duty: 0.5, volume: 0.18, decay: 0.2, sustain: 0.45, release: 0.20, pan: 0, lpCoef: 0.14)
             ])
     }()
 }

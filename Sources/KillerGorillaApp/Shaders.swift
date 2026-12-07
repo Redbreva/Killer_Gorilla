@@ -50,7 +50,7 @@ float fbm(float2 p) {
 
 struct TerrainU {
     float4 cam;        // xy centre, zw view size in world units
-    float4 params;     // x time, y unused, z world units per pixel, w seed
+    float4 params;     // x time, y display mode (0=HD, 1=CRT, 2=BBC Micro), z world units per pixel, w seed
     float4 level;      // xy arena size (720, 768), z stage index (0..3), w low-bonus danger pulse (0..1)
     float4 rockA;      // deep structural steel tint
     float4 rockB;      // skyline / mid-tower tint
@@ -70,9 +70,25 @@ fragment float4 terrainFragment(FSOut in [[stage_in]],
                                 sampler s [[sampler(0)]]) {
     float2 w = float2(u.cam.x + (in.uv.x - 0.5) * u.cam.z, u.cam.y + (0.5 - in.uv.y) * u.cam.w);
     float t = u.params.x;
+    int mode = int(u.params.y + 0.5);
     float2 arena = u.level.xy;
     float stage = floor(u.level.z + 0.5);
     float2 normP = w / arena;
+
+    float outside = max(max(-w.x, w.x - arena.x), max(-w.y, w.y - arena.y));
+    if (mode >= 1) {
+        // Arcade CRT & BBC Micro: pure jet-black arena interior, clean grid side panels & neon border rail
+        float3 col = float3(0.0);
+        if (outside > 0.0) {
+            float3 panel = float3(0.012, 0.014, 0.022);
+            float2 g = fract(w / 36.0);
+            panel += u.edge.rgb * 0.03 * (step(g.x, 0.028) + step(g.y, 0.028));
+            col = mix(col, panel, smoothstep(0.0, 5.0, outside));
+        }
+        float rail = exp(-abs(outside) / 1.3) * 0.78 + exp(-abs(outside) / 6.0) * 0.05;
+        col += u.edge.rgb * rail;
+        return float4(col, 1.0);
+    }
 
     // 1. Night / Twilight industrial sky gradient + slow drifting atmospheric haze
     float skyH = clamp(normP.y, 0.0, 1.0);
@@ -199,7 +215,6 @@ fragment float4 terrainFragment(FSOut in [[stage_in]],
     col += float3(0.8, 0.08, 0.06) * dangerRim * 0.16;
 
     // 7. Side HUD panels outside the 720x768 playfield, framed with a glowing steel rail
-    float outside = max(max(-w.x, w.x - arena.x), max(-w.y, w.y - arena.y));
     if (outside > 0.0) {
         float3 panel = u.cave.rgb * (0.78 + 0.22 * fbm(w * 0.018));
         float2 g = fract(w / 36.0);
@@ -323,11 +338,6 @@ fragment float4 compositeFragment(FSOut in [[stage_in]],
     }
 
     float2 suv = uv;
-    if (mode == 2) {
-        // 8-Colour Micro: chunky 320x256 grid
-        float2 grid = float2(320.0, 256.0);
-        suv = (floor(uv * grid) + 0.5) / grid;
-    }
 
     float3 col;
     if (mode == 0) {
@@ -344,13 +354,8 @@ fragment float4 compositeFragment(FSOut in [[stage_in]],
     col += u.flash.rgb;
 
     if (mode == 2) {
-        col = aces(col * 1.2);
-        // Ordered dither down to the eight primary colours.
-        int2 pp = int2(floor(uv * float2(320.0, 256.0)));
-        const float bayer[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
-        float th = (bayer[(pp.y & 3) * 4 + (pp.x & 3)] + 0.5) / 16.0;
-        float3 sat = clamp(col + (col - dot(col, float3(0.333))) * 0.6, 0.0, 1.0);
-        col = step(float3(0.5 + (th - 0.5) * 0.45), pow(sat, float3(0.8)));
+        // BBC Micro: crisp, pure-color 8-bit graphics without Bayer dithering or resolution blur
+        col = aces(col * 1.06);
         col *= u.a.w;
         return float4(col, 1.0);
     }

@@ -550,6 +550,39 @@ public final class GameEngine {
                 hero.pos.x = lad.x
                 hero.vel = .zero
 
+                if abs(input.moveX) > 0.25 {
+                    let distTop = abs(hero.pos.y - lad.topY)
+                    let distBot = abs(hero.pos.y - lad.botY)
+                    if min(distTop, distBot) <= 14.0 && abs(input.moveY) < 0.5 {
+                        hero.pos.y = distTop <= distBot ? lad.topY : lad.botY
+                        hero.onLadder = false
+                        hero.onGround = true
+                        hero.ladderId = -1
+                        hero.highestAirY = hero.pos.y
+                        checkGoalReached()
+                        return
+                    }
+                    if case let .broken(_, gapBot) = lad.kind, hero.pos.y >= gapBot - 4.0 {
+                        hero.facing = input.moveX >= 0 ? 1 : -1
+                        hero.onLadder = false
+                        hero.onGround = false
+                        hero.ladderId = -1
+                        hero.vel = Vec2(input.moveX * ArenaSpec.walkSpeed, 0)
+                        hero.highestAirY = hero.pos.y
+                        checkGoalReached()
+                        return
+                    }
+                }
+                if case let .broken(_, gapBot) = lad.kind, hero.pos.y >= gapBot - 4.0, input.jumpPressed {
+                    hero.onLadder = false
+                    hero.onGround = false
+                    hero.ladderId = -1
+                    hero.vel = Vec2(Double(hero.facing) * ArenaSpec.walkSpeed * 0.65, 0)
+                    hero.highestAirY = hero.pos.y
+                    checkGoalReached()
+                    return
+                }
+
                 if abs(input.moveY) > 0.15 {
                     let dirY = input.moveY < 0 ? -1.0 : 1.0
                     var nextY = hero.pos.y + dirY * ArenaSpec.climbSpeed * dt
@@ -562,12 +595,15 @@ public final class GameEngine {
                         }
                     }
 
+                    let moved = abs(nextY - hero.pos.y) > 0.05
                     hero.pos.y = nextY
-                    hero.animPhase += dt * 12.0
-                    stepSoundTimer -= dt
-                    if stepSoundTimer <= 0 {
-                        stepSoundTimer = 0.15
-                        pendingSoundEvents.append(.ladderStep)
+                    if moved {
+                        hero.animPhase += dt * 12.0
+                        stepSoundTimer -= dt
+                        if stepSoundTimer <= 0 {
+                            stepSoundTimer = 0.15
+                            pendingSoundEvents.append(.ladderStep)
+                        }
                     }
 
                     if hero.pos.y <= lad.topY + 2.0 {

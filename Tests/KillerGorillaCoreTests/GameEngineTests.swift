@@ -218,4 +218,39 @@ final class GameEngineTests: XCTestCase {
         XCTAssertEqual(reloaded.entries.count, HighScoreStore.maxEntries)
         XCTAssertEqual(reloaded.entries[0].initials, "ZZZ")
     }
+
+    func testBrokenLadderStopsAnimAtGapAndAllowsHorizontalDismount() {
+        let (store, dir) = makeTempStore()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let engine = GameEngine(highScoreStore: store)
+        engine.loadStageForTesting(.girders, round: 1)
+
+        let yBroken = engine.blueprint.girders[0].y(atX: 278)
+        engine.setHeroForTesting(pos: Vec2(278, yBroken))
+
+        for _ in 0..<45 {
+            engine.update(dt: 1.0 / 60.0, input: PlayerInput(moveY: -1.0))
+        }
+        XCTAssertTrue(engine.hero.onLadder)
+
+        _ = engine.drainSoundEvents()
+        let animAtGap = engine.hero.animPhase
+        let yAtGap = engine.hero.pos.y
+
+        for _ in 0..<25 {
+            engine.update(dt: 1.0 / 60.0, input: PlayerInput(moveY: -1.0))
+        }
+        XCTAssertEqual(engine.hero.pos.y, yAtGap, accuracy: 0.01)
+        XCTAssertEqual(engine.hero.animPhase, animAtGap, accuracy: 0.001)
+        XCTAssertFalse(engine.drainSoundEvents().contains(.ladderStep))
+
+        for _ in 0..<45 {
+            engine.update(dt: 1.0 / 60.0, input: PlayerInput(moveX: 1.0))
+        }
+        XCTAssertFalse(engine.hero.onLadder)
+        XCTAssertTrue(engine.hero.onGround)
+        XCTAssertEqual(engine.phase, .playing)
+        XCTAssertGreaterThan(engine.hero.pos.x, 290.0)
+    }
 }

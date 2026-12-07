@@ -96,6 +96,7 @@ final class GameScene {
         effects.reset()
         fade = 0
         overlay = .none
+        input.clearAll()
         audio.startSong(nil, loop: false)
         audio.hammerOn = false
         banner = Banner(title: engine.currentStage.meterTitle,
@@ -108,6 +109,7 @@ final class GameScene {
     private func returnToTitle() {
         engine.returnToTitle()
         overlay = .none
+        input.clearAll()
         effects.reset()
         audio.hammerOn = false
         audio.startSong(Song.title, loop: true)
@@ -148,6 +150,7 @@ final class GameScene {
         if input.wasPressed(InputManager.K.g) && !isEntry { cycleDisplayMode() }
         if input.wasPressed(InputManager.K.f) && !isEntry { host?.toggleFullscreen() }
 
+        input.isInGameplay = (!isTitle && !isEntry && overlay == .none)
         if overlay == .paused {
             updatePaused()
         } else {
@@ -235,6 +238,7 @@ final class GameScene {
         if m.pause || m.back || input.consumeControllerPauseEdge() {
             engine.togglePause()
             overlay = .none
+            input.clearAll()
             return
         }
         if m.up { menuIndex = (menuIndex + items.count - 1) % items.count; audio.menuMove() }
@@ -242,7 +246,7 @@ final class GameScene {
         if m.confirm {
             audio.menuSelect()
             switch menuIndex {
-            case 0: engine.togglePause(); overlay = .none
+            case 0: engine.togglePause(); overlay = .none; input.clearAll()
             case 1: cycleDisplayMode()
             case 2: toggleMute()
             default:
@@ -460,7 +464,7 @@ final class GameScene {
         }
         frame.world = world.items
         frame.hud = hud.items
-        frame.composite.a = SIMD4(Float(displayMode.rawValue), displayMode == .crt ? 0.78 : 0.48, Float(time), fade)
+        frame.composite.a = SIMD4(Float(displayMode.rawValue), displayMode == .crt ? 0.58 : (displayMode == .micro ? 0.06 : 0.48), Float(time), fade)
         frame.composite.flash = effects.screenFlash
     }
 
@@ -468,7 +472,7 @@ final class GameScene {
         let pal = palette
         var u = TerrainUniforms()
         u.cam = SIMD4(c.x, c.y, viewW, viewH)
-        u.params = SIMD4(Float(time), 0, viewH / max(1, pixelHeight), Float(engine.round) * 1.3)
+        u.params = SIMD4(Float(time), Float(displayMode.rawValue), viewH / max(1, pixelHeight), Float(engine.round) * 1.3)
         let danger: Float = (engine.bonusRemaining <= 1000 && engine.bonusRemaining > 0 && !isTitle) ? 1 : 0
         u.level = SIMD4(Float(ArenaSpec.width), Float(ArenaSpec.height), Float(engine.currentStage.rawValue), danger)
 
@@ -521,6 +525,8 @@ final class GameScene {
         let t = Float(time)
         let bp = engine.blueprint
         let collapseY = Float(engine.collapseOffset)
+        let isRetro = displayMode != .modern
+        let pfx = isRetro ? "bbc_" : ""
 
         // 1. Girders & Conveyors
         for seg in bp.girders {
@@ -581,13 +587,13 @@ final class GameScene {
                         while sPos < len {
                             let step = min(tileLen, len - sPos)
                             let mid = p0 + dir * (sPos + step * 0.5)
-                            b.sprite("conveyorTile", x: mid.x, y: mid.y, w: step, h: 14, rotation: atan2f(d.y, d.x), color: col)
+                            b.sprite(pfx + "conveyorTile", x: mid.x, y: mid.y, w: step, h: 14, rotation: atan2f(d.y, d.x), color: col)
                             sPos += step
                         }
                         _ = shift
                         let rot = Float(engine.conveyorOffset) * 0.08 * Float(convBaseDir)
-                        b.sprite("conveyorRoller", x: p0.x + 4, y: p0.y, w: 16, h: 16, rotation: rot, color: color(1, 1, 1))
-                        b.sprite("conveyorRoller", x: p1.x - 4, y: p1.y, w: 16, h: 16, rotation: rot, color: color(1, 1, 1))
+                        b.sprite(pfx + "conveyorRoller", x: p0.x + 4, y: p0.y, w: 16, h: 16, rotation: rot, color: color(1, 1, 1))
+                        b.sprite(pfx + "conveyorRoller", x: p1.x - 4, y: p1.y, w: 16, h: 16, rotation: rot, color: color(1, 1, 1))
                     } else {
                         let d = p1 - p0
                         let len = simd_length(d)
@@ -598,7 +604,7 @@ final class GameScene {
                         while cursor < len {
                             let step = min(tileW, len - cursor)
                             let mid = p0 + dir * (cursor + step * 0.5)
-                            b.sprite("girderTile", x: mid.x, y: mid.y, w: step, h: 15, rotation: ang, color: girderTint)
+                            b.sprite(pfx + "girderTile", x: mid.x, y: mid.y, w: step, h: 15, rotation: ang, color: girderTint)
                             cursor += step
                         }
                     }
@@ -614,12 +620,12 @@ final class GameScene {
                 let botY = Float(ArenaSpec.height - def.maxY) - 18
                 b.segment("white", from: SIMD2(x - 16, botY), to: SIMD2(x - 16, topY), thickness: 2.2, color: color(0.45, 0.55, 0.68, 0.7))
                 b.segment("white", from: SIMD2(x + 16, botY), to: SIMD2(x + 16, topY), thickness: 2.2, color: color(0.45, 0.55, 0.68, 0.7))
-                b.sprite("pulleyWheel", x: x, y: topY, w: 24, h: 24, rotation: t * Float(def.dir) * 2.5)
-                b.sprite("pulleyWheel", x: x, y: botY, w: 24, h: 24, rotation: t * Float(def.dir) * 2.5)
+                b.sprite(pfx + "pulleyWheel", x: x, y: topY, w: 24, h: 24, rotation: t * Float(def.dir) * 2.5)
+                b.sprite(pfx + "pulleyWheel", x: x, y: botY, w: 24, h: 24, rotation: t * Float(def.dir) * 2.5)
             }
             for el in engine.elevators {
                 let p = w(Vec2(el.x, el.y)) - SIMD2(0, 7)
-                b.sprite("elevatorDeck", x: p.x, y: p.y, w: Float(el.width) + 4, h: 15)
+                b.sprite(pfx + "elevatorDeck", x: p.x, y: p.y, w: Float(el.width) + 4, h: 15)
             }
         }
 
@@ -631,23 +637,23 @@ final class GameScene {
             var botY = Float(ArenaSpec.height - lad.botY)
             switch lad.kind {
             case .solid:
-                drawLadderSpan(into: &b, x: x, botY: botY, topY: topY, tint: ladTint)
+                drawLadderSpan(into: &b, x: x, botY: botY, topY: topY, tint: ladTint, pfx: pfx)
             case let .broken(gapTopY, gapBotY):
                 let gTop = Float(ArenaSpec.height - gapTopY)
                 let gBot = Float(ArenaSpec.height - gapBotY)
                 if topY > gTop + 6 {
-                    drawLadderSpan(into: &b, x: x, botY: gTop + 12, topY: topY, tint: ladTint)
-                    b.sprite("ladderBrokenTop", x: x, y: gTop + 6, w: 28, h: 14, color: ladTint)
+                    drawLadderSpan(into: &b, x: x, botY: gTop + 12, topY: topY, tint: ladTint, pfx: pfx)
+                    b.sprite(pfx + "ladderBrokenTop", x: x, y: gTop + 6, w: 28, h: 14, color: ladTint)
                 }
                 if gBot > botY + 6 {
-                    drawLadderSpan(into: &b, x: x, botY: botY, topY: gBot - 12, tint: ladTint)
-                    b.sprite("ladderBrokenBot", x: x, y: gBot - 6, w: 28, h: 14, color: ladTint)
+                    drawLadderSpan(into: &b, x: x, botY: botY, topY: gBot - 12, tint: ladTint, pfx: pfx)
+                    b.sprite(pfx + "ladderBrokenBot", x: x, y: gBot - 6, w: 28, h: 14, color: ladTint)
                 }
             case .retractable:
                 let fullLen = topY - botY
                 let curBot = topY - fullLen * Float(max(0.25, engine.retractExtension))
                 botY = curBot
-                drawLadderSpan(into: &b, x: x, botY: botY, topY: topY, tint: ladTint)
+                drawLadderSpan(into: &b, x: x, botY: botY, topY: topY, tint: ladTint, pfx: pfx)
             }
         }
 
@@ -655,38 +661,46 @@ final class GameScene {
         for r in engine.rivets where !r.isRemoved {
             let p = w(Vec2(r.x, r.y))
             let pulse = 0.75 + 0.25 * sinf(t * 5 + Float(r.id))
-            b.sprite("rivetGlow", x: p.x, y: p.y + 4, w: 30, h: 30, color: glow(color(1, 0.85, 0.25), 0.75 * pulse))
-            b.sprite("rivet", x: p.x, y: p.y + 4, w: 22, h: 22)
+            if !isRetro {
+                b.sprite("rivetGlow", x: p.x, y: p.y + 4, w: 30, h: 30, color: glow(color(1, 0.85, 0.25), 0.75 * pulse))
+            }
+            b.sprite(pfx + "rivet", x: p.x, y: p.y + 4, w: 22, h: 22)
         }
 
         // 5. Oil Drum / Foundry Furnace + Barrel Stack
         if let oilPos = bp.oilDrumPos {
             let p = w(oilPos)
             if engine.currentStage == .pieFactory {
-                b.sprite("furnaceGlow", x: p.x, y: p.y + 18, w: 72, h: 72, color: glow(color(1, 0.5, 0.1), 0.9 + 0.2 * sinf(t * 9)))
-                b.sprite("furnace", x: p.x, y: p.y + 20, w: 54, h: 54)
+                if !isRetro {
+                    b.sprite("furnaceGlow", x: p.x, y: p.y + 18, w: 72, h: 72, color: glow(color(1, 0.5, 0.1), 0.9 + 0.2 * sinf(t * 9)))
+                }
+                b.sprite(pfx + "furnace", x: p.x, y: p.y + 20, w: 54, h: 54)
                 let frame = Int(t * 10) % 2
-                b.sprite("oilFlame\(frame)", x: p.x, y: p.y + 48, w: 34, h: 34, color: glow(color(1, 0.72, 0.22), 1.4))
+                b.sprite(pfx + "oilFlame\(frame)", x: p.x, y: p.y + 48, w: 34, h: 34, color: isRetro ? color(1, 1, 1) : glow(color(1, 0.72, 0.22), 1.4))
             } else {
-                b.sprite("oilDrum", x: p.x, y: p.y + 20, w: 42, h: 48)
+                b.sprite(pfx + "oilDrum", x: p.x, y: p.y + 20, w: 42, h: 48)
                 let frame = Int(t * 11) % 2
                 let flameCol = engine.isOilDrumLit ? color(0.35, 0.92, 1.0) : color(1, 0.65, 0.15)
-                b.sprite("dot", x: p.x, y: p.y + 52, w: 58, h: 58, color: glow(flameCol, engine.isOilDrumLit ? 0.85 : 0.45))
-                b.sprite("oilFlame\(frame)", x: p.x, y: p.y + 52, w: 32, h: 32, color: glow(flameCol, 1.6))
+                if !isRetro {
+                    b.sprite("dot", x: p.x, y: p.y + 52, w: 58, h: 58, color: glow(flameCol, engine.isOilDrumLit ? 0.85 : 0.45))
+                }
+                b.sprite(pfx + "oilFlame\(frame)", x: p.x, y: p.y + 52, w: 32, h: 32, color: isRetro ? (engine.isOilDrumLit ? color(0.45, 0.95, 1) : color(1, 1, 1)) : glow(flameCol, 1.6))
             }
         }
 
         if engine.currentStage == .girders {
             let stackPos = w(bp.gorillaPos - Vec2(62, 0))
-            b.sprite("barrelStack", x: stackPos.x, y: stackPos.y + 22, w: 46, h: 46)
+            b.sprite(pfx + "barrelStack", x: stackPos.x, y: stackPos.y + 22, w: 46, h: 46)
         }
 
         // 6. Hammers & Bonus Pickups
         for h in engine.activeHammers {
             let p = w(h.pos)
             let bob = sinf(t * 4 + Float(h.id)) * 2.5
-            b.sprite("hammerGlow", x: p.x, y: p.y + bob, w: 42, h: 42, color: glow(color(1, 0.82, 0.2), 0.85))
-            b.sprite("hammer", x: p.x, y: p.y + bob, w: 32, h: 32)
+            if !isRetro {
+                b.sprite("hammerGlow", x: p.x, y: p.y + bob, w: 42, h: 42, color: glow(color(1, 0.82, 0.2), 0.85))
+            }
+            b.sprite(pfx + "hammer", x: p.x, y: p.y + bob, w: 32, h: 32)
         }
         for item in engine.activeBonusItems {
             let p = w(item.pos) + SIMD2(0, 12 + sinf(t * 3.5 + Float(item.id)) * 2)
@@ -697,49 +711,45 @@ final class GameScene {
             case .parasol: spriteName = "parasol"; tint = color(0.4, 0.92, 1)
             case .hat: spriteName = "hat"; tint = color(1, 0.35, 0.4)
             }
-            b.sprite("dot", x: p.x, y: p.y, w: 36, h: 36, color: glow(tint, 0.4))
-            b.sprite(spriteName, x: p.x, y: p.y, w: 28, h: 28)
+            if !isRetro {
+                b.sprite("dot", x: p.x, y: p.y, w: 36, h: 36, color: glow(tint, 0.4))
+            }
+            b.sprite(pfx + spriteName, x: p.x, y: p.y, w: 28, h: 28)
         }
 
         // 7. Damsel / Pauline & HELP! callout
         let dp = w(bp.damselPos)
         let damselFrame = Int(t * 4) % 2
-        b.sprite("dot", x: dp.x, y: dp.y + 22, w: 54, h: 54, color: glow(color(1, 0.45, 0.78), 0.25))
-        b.sprite("damsel\(damselFrame)", x: dp.x, y: dp.y + 21, w: 38, h: 46)
+        if !isRetro {
+            b.sprite("dot", x: dp.x, y: dp.y + 25, w: 58, h: 58, color: glow(color(1, 0.45, 0.78), 0.25))
+        }
+        b.sprite(pfx + "damsel\(damselFrame)", x: dp.x, y: dp.y + (isRetro ? 21 : 25), w: isRetro ? 38 : 44, h: isRetro ? 46 : 54)
         if Int(t / 2.4) % 2 == 0 {
-            b.sprite("helpCallout", x: dp.x + 28, y: dp.y + 52, w: 54, h: 24)
+            b.sprite(pfx + "helpCallout", x: dp.x + 28, y: dp.y + 54, w: 54, h: 24)
         }
 
         // 8. Killer Gorilla
         let gp = w(engine.gorilla.pos)
         let gorillaSprite: String
         var gorillaFacing: Float = 1
-        var eyesAngry = false
         switch engine.gorilla.state {
         case .idle:
             gorillaSprite = "gorillaIdle"
         case .beatingChest:
             gorillaSprite = (Int(t * 9) % 2 == 0) ? "gorillaChest0" : "gorillaChest1"
-            eyesAngry = true
         case .grabbingBarrel:
             gorillaSprite = "gorillaGrab"
         case .throwingBarrel:
             gorillaSprite = "gorillaThrow"
-            eyesAngry = true
         case let .pacing(dir):
-            gorillaSprite = (Int(engine.gorilla.animPhase * 3) % 2 == 0) ? "gorillaChest0" : "gorillaIdle"
+            gorillaSprite = (Int(engine.gorilla.animPhase * 1.0) % 2 == 0) ? "gorillaChest0" : "gorillaIdle"
             gorillaFacing = dir < 0 ? -1 : 1
         case .falling:
             gorillaSprite = "gorillaFall"
-            eyesAngry = true
         case .knockedOut:
             gorillaSprite = "gorillaKO"
         }
-        b.sprite(gorillaSprite, x: gp.x, y: gp.y + 34, w: 86 * gorillaFacing, h: 78)
-        if eyesAngry {
-            b.sprite("gorillaEyeGlow", x: gp.x, y: gp.y + 34, w: 86 * gorillaFacing, h: 78,
-                     color: glow(color(1, 0.4, 0.1), 1.4))
-        }
+        b.sprite(pfx + gorillaSprite, x: gp.x, y: gp.y + (isRetro ? 34 : 42), w: (isRetro ? 86 : 100) * gorillaFacing, h: isRetro ? 78 : 90)
 
         // 9. Rolling / Ladder Barrels
         for barrel in engine.barrels {
@@ -747,13 +757,14 @@ final class GameScene {
             let isBlue = barrel.kind == .blueFlaming
             let dropping: Bool
             if case .climbingDownLadder = barrel.state { dropping = true } else { dropping = false }
-            if isBlue {
-                b.sprite("barrelBlueGlow", x: bpPos.x, y: bpPos.y, w: 34, h: 34, color: glow(color(0.3, 0.85, 1.0), 1.0))
+            let by = bpPos.y + (dropping ? 10 : 12)
+            if isBlue && !isRetro {
+                b.sprite("barrelBlueGlow", x: bpPos.x, y: by, w: 34, h: 34, color: glow(color(0.3, 0.85, 1.0), 1.0))
             }
             if dropping {
-                b.sprite(isBlue ? "barrelBlueDrop" : "barrelDrop", x: bpPos.x, y: bpPos.y, w: 28, h: 24)
+                b.sprite(pfx + (isBlue ? "barrelBlueDrop" : "barrelDrop"), x: bpPos.x, y: by, w: 28, h: 24)
             } else {
-                b.sprite(isBlue ? "barrelBlueRoll" : "barrelRoll", x: bpPos.x, y: bpPos.y, w: 26, h: 26,
+                b.sprite(pfx + (isBlue ? "barrelBlueRoll" : "barrelRoll"), x: bpPos.x, y: by, w: 26, h: 26,
                          rotation: -Float(barrel.rollAngle))
             }
         }
@@ -761,15 +772,17 @@ final class GameScene {
         // 10. Pie Tubs
         for pie in engine.pieTubs {
             let pp = w(pie.pos)
-            b.sprite("dot", x: pp.x, y: pp.y + 14, w: 42, h: 32, color: glow(color(1, 0.68, 0.28), 0.35))
-            b.sprite("pieTub", x: pp.x, y: pp.y + 11, w: 36, h: 25)
+            if !isRetro {
+                b.sprite("dot", x: pp.x, y: pp.y + 14, w: 42, h: 32, color: glow(color(1, 0.68, 0.28), 0.35))
+            }
+            b.sprite(pfx + "pieTub", x: pp.x, y: pp.y + 11, w: 36, h: 25)
         }
 
         // 11. Springs
         for spr in engine.springs {
             let sp = w(spr.pos)
             let comp = spr.compression > 0.45
-            b.sprite(comp ? "springComp" : "springOpen", x: sp.x, y: sp.y + (comp ? 11 : 15), w: 28, h: comp ? 22 : 32)
+            b.sprite(pfx + (comp ? "springComp" : "springOpen"), x: sp.x, y: sp.y + (comp ? 11 : 15), w: 28, h: comp ? 22 : 32)
         }
 
         // 12. Fireballs
@@ -777,8 +790,10 @@ final class GameScene {
             let fp = w(fb.pos)
             let frame = Int(fb.animPhase * 4 + Double(t) * 6) % 2
             let flip: Float = fb.dirX < 0 ? -1 : 1
-            b.sprite("fireballGlow", x: fp.x, y: fp.y + 14, w: 42, h: 44, color: glow(color(1, 0.52, 0.12), 1.15))
-            b.sprite("fireball\(frame)", x: fp.x, y: fp.y + 14, w: 30 * flip, h: 33)
+            if !isRetro {
+                b.sprite("fireballGlow", x: fp.x, y: fp.y + 14, w: 42, h: 44, color: glow(color(1, 0.52, 0.12), 1.15))
+            }
+            b.sprite(pfx + "fireball\(frame)", x: fp.x, y: fp.y + 14, w: 30 * flip, h: 33)
         }
 
         // 13. Hero (Ironworker)
@@ -787,37 +802,43 @@ final class GameScene {
             let blinkHidden = engine.hero.invulnTimer > 0 && Int(engine.hero.invulnTimer * 18) % 2 == 1
             if !blinkHidden {
                 let facing: Float = engine.hero.facing < 0 ? -1 : 1
+                let hw: Float = isRetro ? 40 : 48
+                let hh: Float = isRetro ? 46 : 54
+                let hy: Float = isRetro ? 20 : 25
                 if case .playerHit = engine.phase {
-                    b.sprite("heroHit", x: hp.x, y: hp.y + 20, w: 42 * facing, h: 47)
+                    b.sprite(pfx + "heroHit", x: hp.x, y: hp.y + hy, w: hw * facing, h: hh)
                 } else if engine.hero.isHoldingHammer {
                     let down = sin(engine.hero.hammerSwingPhase) < 0
-                    b.sprite("dot", x: hp.x, y: hp.y + 22, w: 66, h: 66, color: glow(color(1, 0.82, 0.22), 0.4))
-                    b.sprite(down ? "heroHammerDown" : "heroHammerUp", x: hp.x + facing * 7, y: hp.y + 24, w: 60 * facing, h: 52)
-                    if down {
-                        b.sprite("heroHammerArcGlow", x: hp.x + facing * 7, y: hp.y + 24, w: 60 * facing, h: 52,
+                    if !isRetro {
+                        b.sprite("dot", x: hp.x, y: hp.y + 25, w: 66, h: 66, color: glow(color(1, 0.82, 0.22), 0.4))
+                    }
+                    b.sprite(pfx + (down ? "heroHammerDown" : "heroHammerUp"), x: hp.x + facing * 7, y: hp.y + (isRetro ? 24 : 27),
+                             w: (isRetro ? 60 : 68) * facing, h: isRetro ? 52 : 60)
+                    if down && !isRetro {
+                        b.sprite("heroHammerArcGlow", x: hp.x + facing * 7, y: hp.y + 27, w: 68 * facing, h: 60,
                                  color: glow(color(1, 0.85, 0.25), 1.3))
                     }
                 } else if engine.hero.onLadder {
-                    let climbF = abs(Int(engine.hero.animPhase * 3.5)) % 2
-                    b.sprite("heroClimb\(climbF)", x: hp.x, y: hp.y + 20, w: 40, h: 46)
+                    let climbF = abs(Int(engine.hero.animPhase * 0.45)) % 2
+                    b.sprite(pfx + "heroClimb\(climbF)", x: hp.x, y: hp.y + hy, w: hw, h: hh)
                 } else if !engine.hero.onGround {
-                    b.sprite("heroJump", x: hp.x, y: hp.y + 20, w: 41 * facing, h: 46)
+                    b.sprite(pfx + "heroJump", x: hp.x, y: hp.y + hy, w: (hw + 1) * facing, h: hh)
                 } else if abs(engine.hero.vel.x) > 8 {
-                    let walkF = abs(Int(engine.hero.animPhase * 4)) % 2
-                    b.sprite("heroWalk\(walkF)", x: hp.x, y: hp.y + 20, w: 40 * facing, h: 46)
+                    let walkF = abs(Int(engine.hero.animPhase * 0.45)) % 2
+                    b.sprite(pfx + "heroWalk\(walkF)", x: hp.x, y: hp.y + hy, w: hw * facing, h: hh)
                 } else {
-                    b.sprite("heroIdle", x: hp.x, y: hp.y + 20, w: 40 * facing, h: 46)
+                    b.sprite(pfx + "heroIdle", x: hp.x, y: hp.y + hy, w: hw * facing, h: hh)
                 }
             }
         }
     }
 
-    private func drawLadderSpan(into b: inout SpriteBatch, x: Float, botY: Float, topY: Float, tint: RGBA) {
+    private func drawLadderSpan(into b: inout SpriteBatch, x: Float, botY: Float, topY: Float, tint: RGBA, pfx: String = "") {
         let segH: Float = 26
         var y = botY
         while y < topY - 1 {
             let h = min(segH, topY - y)
-            b.sprite("ladderSeg", x: x, y: y + h * 0.5, w: 26, h: h, color: tint)
+            b.sprite(pfx + "ladderSeg", x: x, y: y + h * 0.5, w: 26, h: h, color: tint)
             y += h
         }
     }
@@ -876,10 +897,11 @@ final class GameScene {
         h.text(pal.name.uppercased(), x: rightX, y: H - 152 * s, size: 13 * s, style: .body, align: .center, color: pal.girderHighlight.tint, tracking: 2 * s)
         h.text("ROUND  \(engine.round)", x: rightX, y: H - 186 * s, size: 16 * s, style: .mono, align: .center, color: bright * 0.9)
 
+        let pfx = displayMode == .modern ? "" : "bbc_"
         h.text("HEROES", x: rightX, y: H - 242 * s, size: 15 * s, style: .body, align: .center, color: label, tracking: 3 * s)
         let n = min(engine.lives, 6)
         for i in 0..<n {
-            h.sprite("heroIdle", x: rightX + (Float(i) - Float(n - 1) / 2) * 32 * s, y: H - 278 * s, w: 28 * s, h: 32 * s)
+            h.sprite(pfx + "heroIdle", x: rightX + (Float(i) - Float(n - 1) / 2) * 32 * s, y: H - 278 * s, w: 28 * s, h: 32 * s)
         }
 
         if engine.currentStage == .rivets {
@@ -940,12 +962,16 @@ final class GameScene {
     private func drawTitle(into h: inout SpriteBatch, W: Float, H: Float) {
         let s = max(0.65, min(1.6, H / 900))
         let a = arenaRect
-        h.rect(x: Float(a.minX), y: Float(a.minY), w: Float(a.width), h: Float(a.height), color: RGBA(0, 0, 0, 0.42))
+        let isRetro = displayMode != .modern
+        let pfx = isRetro ? "bbc_" : ""
+        h.rect(x: Float(a.minX), y: Float(a.minY), w: Float(a.width), h: Float(a.height), color: RGBA(0, 0, 0, isRetro ? 0.55 : 0.42))
 
-        let logoW = min(W * 0.62, 860 * s), logoH = logoW * 280 / 1200
+        let logoW = min(Float(a.width) * 0.88, 720 * s), logoH = logoW * (isRetro ? 200.0 / 960.0 : 280.0 / 1200.0)
         let ly = H * 0.79
-        h.sprite("dot", x: W / 2, y: ly, w: logoW * 1.35, h: logoH * 1.5, color: glow(color(1.0, 0.36, 0.12), 0.24))
-        h.sprite("logo", x: W / 2, y: ly, w: logoW, h: logoH)
+        if !isRetro {
+            h.sprite("dot", x: W / 2, y: ly, w: logoW * 1.35, h: logoH * 1.5, color: glow(color(1.0, 0.36, 0.12), 0.24))
+        }
+        h.sprite(pfx + "logo", x: W / 2, y: ly, w: logoW, h: logoH)
         h.text("CLIMB THE STEEL.  SAVE THE TOWER.", x: W / 2, y: ly - logoH * 0.56, size: 16 * s, style: .body, align: .center,
                color: color(1, 0.86, 0.62), tracking: 5.5 * s)
         drawMenuItems(titleItems(), into: &h, W: W, topY: H * 0.50, s: s)
@@ -954,11 +980,11 @@ final class GameScene {
         let leftX = Float(a.minX) / 2, rightX = (Float(a.maxX) + W) / 2
         h.text("HAZARDS & POINTS", x: leftX, y: H * 0.73, size: 17 * s, style: .display, align: .center, color: color(1, 0.82, 0.35), tracking: 4 * s)
         let rows: [(String, Float, String)] = [
-            ("hammer", 32, "Smash Barrel   \(KillerGorillaScoring.barrelSmash)"),
-            ("fireball0", 30, "Smash Fireball   \(KillerGorillaScoring.fireballSmash)"),
-            ("barrelRoll", 28, "Leap Over   \(KillerGorillaScoring.jumpOver)"),
-            ("rivet", 26, "Pop Rivet   \(KillerGorillaScoring.rivetPop)"),
-            ("purse", 28, "Collectibles   300–800")
+            (pfx + "hammer", 32, "Smash Barrel   \(KillerGorillaScoring.barrelSmash)"),
+            (pfx + "fireball0", 30, "Smash Fireball   \(KillerGorillaScoring.fireballSmash)"),
+            (pfx + "barrelRoll", 28, "Leap Over   \(KillerGorillaScoring.jumpOver)"),
+            (pfx + "rivet", 26, "Pop Rivet   \(KillerGorillaScoring.rivetPop)"),
+            (pfx + "purse", 28, "Collectibles   300–800")
         ]
         for (i, r) in rows.enumerated() {
             let y = H * 0.73 - 54 * s - Float(i) * 52 * s

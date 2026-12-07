@@ -54,7 +54,7 @@ enum RenderDisplayMode: Int, CaseIterable {
         switch self {
         case .modern: return "MODERN HD"
         case .crt: return "ARCADE CRT"
-        case .micro: return "8-COLOUR MICRO"
+        case .micro: return "BBC MICRO"
         }
     }
 }
@@ -91,6 +91,7 @@ final class Renderer {
     private var linearClamp: MTLSamplerState!
     private var linearRepeat: MTLSamplerState!
     private var mipSampler: MTLSamplerState!
+    private var nearestClamp: MTLSamplerState!
 
     private var sceneTex: MTLTexture?
     private var bloomTex: [MTLTexture] = []
@@ -169,6 +170,14 @@ final class Renderer {
         sd.mipFilter = .linear
         sd.maxAnisotropy = 4
         mipSampler = device.makeSamplerState(descriptor: sd)
+
+        let nsd = MTLSamplerDescriptor()
+        nsd.minFilter = .nearest
+        nsd.magFilter = .nearest
+        nsd.mipFilter = .notMipmapped
+        nsd.sAddressMode = .clampToEdge
+        nsd.tAddressMode = .clampToEdge
+        nearestClamp = device.makeSamplerState(descriptor: nsd)
     }
 
     private func makeAtlasTexture() -> MTLTexture? {
@@ -254,10 +263,11 @@ final class Renderer {
                 enc.setFragmentSamplerState(linearRepeat, index: 0)
                 enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
             }
+            let isRetro = frame.composite.a.x > 0.5
             enc.setRenderPipelineState(spritePSO)
             enc.setVertexBuffer(buffer, offset: 0, index: 0)
             enc.setFragmentTexture(atlasTexture, index: 0)
-            enc.setFragmentSamplerState(mipSampler, index: 0)
+            enc.setFragmentSamplerState(isRetro ? nearestClamp : mipSampler, index: 0)
             if worldCount > 0 {
                 var x = frame.worldXform
                 enc.setVertexBytes(&x, length: 16, index: 1)
@@ -265,6 +275,7 @@ final class Renderer {
             }
             if hudCount > 0 {
                 var x = frame.hudXform
+                enc.setFragmentSamplerState(mipSampler, index: 0)
                 enc.setVertexBuffer(buffer, offset: MemoryLayout<SpriteInstance>.stride * worldCount, index: 0)
                 enc.setVertexBytes(&x, length: 16, index: 1)
                 enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: hudCount)
