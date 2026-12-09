@@ -50,15 +50,15 @@ float fbm(float2 p) {
 
 struct TerrainU {
     float4 cam;        // xy centre, zw view size in world units
-    float4 params;     // x time, y display mode (0=HD, 1=CRT, 2=BBC Micro), z world units per pixel, w seed
+    float4 params;     // x time, y display mode (0 = Hi-Res, 2 = BBC Micro), z world units per pixel, w seed
     float4 level;      // xy arena size (720, 768), z stage index (0..3), w low-bonus danger pulse (0..1)
     float4 rockA;      // deep structural steel tint
     float4 rockB;      // skyline / mid-tower tint
     float4 rockC;      // ember / window glow tint
-    float4 edge;       // arena rail accent colour
+    float4 edge;       // unused
     float4 skyTop;     // zenith sky colour
     float4 skyBottom;  // horizon mist colour
-    float4 cave;       // side panel colour
+    float4 cave;       // unused
     float4 planet;     // skyline beacon / moon tint
     float4 lightPos[6];
     float4 lightCol[6];
@@ -74,21 +74,11 @@ fragment float4 terrainFragment(FSOut in [[stage_in]],
     float2 arena = u.level.xy;
     float stage = floor(u.level.z + 0.5);
     float2 normP = w / arena;
+    float kx = arena.x / 720.0; // the decorations were placed for a 720-wide field; spread them across the wider one
 
     float outside = max(max(-w.x, w.x - arena.x), max(-w.y, w.y - arena.y));
-    if (mode >= 1) {
-        // Arcade CRT & BBC Micro: pure jet-black arena interior, clean grid side panels & neon border rail
-        float3 col = float3(0.0);
-        if (outside > 0.0) {
-            float3 panel = float3(0.012, 0.014, 0.022);
-            float2 g = fract(w / 36.0);
-            panel += u.edge.rgb * 0.03 * (step(g.x, 0.028) + step(g.y, 0.028));
-            col = mix(col, panel, smoothstep(0.0, 5.0, outside));
-        }
-        float rail = exp(-abs(outside) / 1.3) * 0.78 + exp(-abs(outside) / 6.0) * 0.05;
-        col += u.edge.rgb * rail;
-        return float4(col, 1.0);
-    }
+    // Outside the play field is plain black in both pictures, and the BBC Micro's field is black too.
+    if (mode >= 1 || outside > 0.0) { return float4(0.0, 0.0, 0.0, 1.0); }
 
     // 1. Night / Twilight industrial sky gradient + slow drifting atmospheric haze
     float skyH = clamp(normP.y, 0.0, 1.0);
@@ -98,7 +88,7 @@ fragment float4 terrainFragment(FSOut in [[stage_in]],
 
     // 2. Sweeping industrial searchlights from behind the lower skyline
     for (int b = 0; b < 2; b++) {
-        float bx = b == 0 ? 190.0 : 540.0;
+        float bx = (b == 0 ? 190.0 : 540.0) * kx;
         float dirAngle = (b == 0 ? 0.28 : -0.32) + sin(t * (b == 0 ? 0.45 : 0.37) + float(b) * 2.0) * 0.24;
         float2 rel = w - float2(bx, 30.0);
         if (rel.y > 0.0) {
@@ -175,13 +165,13 @@ fragment float4 terrainFragment(FSOut in [[stage_in]],
             }
         }
         // Background construction crane silhouette in upper sky
-        float craneX = 565.0;
+        float craneX = 565.0 * kx;
         if (abs(w.x - craneX) < 11.0 && w.y > 40.0 && w.y < 645.0) {
             float lattice = step(0.84, fract((w.x + w.y) * 0.08)) + step(0.84, fract((w.x - w.y) * 0.08));
             float rail = step(8.5, abs(w.x - craneX));
             col = mix(col, u.rockA.rgb * 0.45, clamp(lattice + rail, 0.0, 1.0) * 0.65);
         }
-        if (w.x > 395.0 && w.x < 680.0 && abs(w.y - 636.0) < 9.0) {
+        if (w.x > 395.0 * kx && w.x < 680.0 * kx && abs(w.y - 636.0) < 9.0) {
             float jib = step(0.82, fract((w.x + w.y) * 0.09)) + step(6.8, abs(w.y - 636.0));
             col = mix(col, u.rockA.rgb * 0.45, clamp(jib, 0.0, 1.0) * 0.65);
         }
@@ -213,16 +203,6 @@ fragment float4 terrainFragment(FSOut in [[stage_in]],
     // Subtle warning pulse around lower rim when bonus is critically low
     float dangerRim = smoothstep(140.0, 0.0, w.y) * u.level.w * (0.5 + 0.5 * sin(t * 9.0));
     col += float3(0.8, 0.08, 0.06) * dangerRim * 0.16;
-
-    // 7. Side HUD panels outside the 720x768 playfield, framed with a glowing steel rail
-    if (outside > 0.0) {
-        float3 panel = u.cave.rgb * (0.78 + 0.22 * fbm(w * 0.018));
-        float2 g = fract(w / 36.0);
-        panel += u.edge.rgb * 0.038 * (step(g.x, 0.03) + step(g.y, 0.03));
-        col = mix(col * 0.25, panel, smoothstep(0.0, 6.0, outside));
-    }
-    float rail = exp(-abs(outside) / 1.3) * 0.8 + exp(-abs(outside) / 6.5) * 0.05;
-    col += u.edge.rgb * rail;
 
     return float4(col, 1.0);
 }
@@ -326,17 +306,7 @@ fragment float4 compositeFragment(FSOut in [[stage_in]],
                                   constant CompU& u [[buffer(0)]]) {
     int mode = int(u.a.x + 0.5);
     float2 uv = in.uv;
-    float2 res = u.res.xy;
     float t = u.a.z;
-
-    if (mode == 1) {
-        // Arcade CRT: barrel curve
-        float2 cc = uv * 2.0 - 1.0;
-        cc *= 1.0 + dot(cc, cc) * float2(0.035, 0.05);
-        uv = cc * 0.5 + 0.5;
-        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) { return float4(0, 0, 0, 1); }
-    }
-
     float2 suv = uv;
 
     float3 col;
@@ -362,18 +332,10 @@ fragment float4 compositeFragment(FSOut in [[stage_in]],
 
     col = aces(col * 1.05);
     float2 v = uv - 0.5;
-    col *= 1.0 - dot(v, v) * (mode == 1 ? 0.9 : 0.55);
+    col *= 1.0 - dot(v, v) * 0.55;
 
-    if (mode == 1) {
-        float line = sin(uv.y * res.y * 3.14159 / 3.0) * 0.5 + 0.5;
-        col *= 0.72 + 0.28 * line;
-        int m = int(floor(in.position.x)) % 3;
-        float3 mask = m == 0 ? float3(1.0, 0.82, 0.82) : (m == 1 ? float3(0.82, 1.0, 0.82) : float3(0.82, 0.82, 1.0));
-        col *= mask * 1.12;
-    } else {
-        float gr = hash21(in.position.xy + fract(t) * 91.0) - 0.5;
-        col += gr * 0.016;
-    }
+    float gr = hash21(in.position.xy + fract(t) * 91.0) - 0.5;
+    col += gr * 0.016;
     col *= u.a.w;
     return float4(col, 1.0);
 }

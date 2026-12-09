@@ -122,6 +122,19 @@ public final class GameEngine {
         phase = .title
     }
 
+    /// Ends the game early (F11): to the high-score entry if the score makes the table. Returns whether it did;
+    /// otherwise the caller goes straight back to the title.
+    public func abandonToHighScoreEntry() -> Bool {
+        switch phase {
+        case .title, .highScoreEntry, .gameOver: return false
+        default: break
+        }
+        isPaused = false
+        guard highScoreStore.qualifies(score: score) else { return false }
+        phase = .highScoreEntry(HighScoreEntryState(score: score, round: round))
+        return true
+    }
+
     public func togglePause() {
         switch phase {
         case .playing, .stageIntro, .playerHit, .stageClear, .rivetCollapse:
@@ -393,8 +406,8 @@ public final class GameEngine {
             }
         } else if stage == .rivets {
             gorilla.state = .beatingChest(timer: 1.5)
-            fireballs.append(Fireball(id: allocateEntityId(), pos: Vec2(560, 682), dirX: -1))
-            fireballs.append(Fireball(id: allocateEntityId(), pos: Vec2(160, 462), dirX: 1))
+            fireballs.append(Fireball(id: allocateEntityId(), pos: Vec2(ArenaSpec.width - 240, bp.girders[0].y0), dirX: -1))
+            fireballs.append(Fireball(id: allocateEntityId(), pos: Vec2(bp.girders[2].minX + 76, bp.girders[2].y0), dirX: 1))
         }
     }
 
@@ -450,7 +463,7 @@ public final class GameEngine {
             if pieSpawnTimer <= 0 && pieTubs.count < min(8, 5 + round) {
                 pieSpawnTimer = max(1.6, 2.8 - Double(round - 1) * 0.2)
                 pieTubs.append(PieTub(id: allocateEntityId(), pos: Vec2(56, 368), girderId: 7, dir: 1))
-                pieTubs.append(PieTub(id: allocateEntityId(), pos: Vec2(664, 576), girderId: 2, dir: -1))
+                pieTubs.append(PieTub(id: allocateEntityId(), pos: Vec2(ArenaSpec.width - 56, 576), girderId: 2, dir: -1))
             }
 
             // Spawn Fireball from central oil furnace up to cap
@@ -458,14 +471,15 @@ public final class GameEngine {
             if fireballSpawnTimer <= 0 && fireballs.count < min(5, 2 + round) {
                 fireballSpawnTimer = max(2.8, 5.5 - Double(round - 1) * 0.5)
                 let dir = Bool.random() ? 1 : -1
-                fireballs.append(Fireball(id: allocateEntityId(), pos: Vec2(360, 576), dirX: dir, speed: 76.0 + Double(round) * 4.0))
+                let furnace = blueprint.oilDrumPos ?? Vec2(ArenaSpec.width / 2, 576)
+                fireballs.append(Fireball(id: allocateEntityId(), pos: furnace, dirX: dir, speed: 76.0 + Double(round) * 4.0))
                 pendingSoundEvents.append(.fireballSpawn(x: 0))
             }
         } else if currentStage == .elevators {
             fireballSpawnTimer -= dt
             if fireballSpawnTimer <= 0 && fireballs.count < min(4, 2 + (round / 2)) {
                 fireballSpawnTimer = 4.2
-                fireballs.append(Fireball(id: allocateEntityId(), pos: Vec2(580, 650), dirX: -1, speed: 74.0))
+                fireballs.append(Fireball(id: allocateEntityId(), pos: Vec2(ArenaSpec.width - 120, 650), dirX: -1, speed: 74.0))
                 pendingSoundEvents.append(.fireballSpawn(x: 0.6))
             }
         } else if currentStage == .rivets {
@@ -796,7 +810,7 @@ public final class GameEngine {
             if case let .pacing(dir) = gorilla.state {
                 gorilla.pos.x += Double(dir) * 58.0 * dt
                 if gorilla.pos.x < 100 { gorilla.state = .pacing(dir: 1) }
-                else if gorilla.pos.x > 620 { gorilla.state = .pacing(dir: -1) }
+                else if gorilla.pos.x > ArenaSpec.width - 100 { gorilla.state = .pacing(dir: -1) }
             } else {
                 gorilla.state = .pacing(dir: 1)
             }
@@ -877,7 +891,7 @@ public final class GameEngine {
                 barrels[idx].pos.y += 145.0 * dt
                 if barrels[idx].pos.y >= targetY {
                     barrels[idx].pos.y = targetY
-                    let newDir = barrels[idx].pos.x > 360 ? -1 : 1
+                    let newDir = barrels[idx].pos.x > ArenaSpec.width / 2 ? -1 : 1
                     barrels[idx].state = .rolling(dir: newDir)
                 }
 
@@ -947,7 +961,7 @@ public final class GameEngine {
             let nextY = prevY + springs[idx].vel.y * dt
             springs[idx].pos.x += springs[idx].vel.x * dt
 
-            if !springs[idx].fallingDownShaft && springs[idx].pos.x > 602 {
+            if !springs[idx].fallingDownShaft && springs[idx].pos.x > blueprint.springShaftX {
                 // Reached end of top beam -> plunge straight down the shaft!
                 springs[idx].fallingDownShaft = true
                 springs[idx].vel.x = 6.0

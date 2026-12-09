@@ -23,6 +23,8 @@ extension ColorRGBA {
 /// Drives KillerGorillaCore.GameEngine, particle effects, audio and HUD, and builds each rendered frame.
 final class GameScene {
     enum Overlay { case none, paused }
+    /// The title page's extra pages, on F5, F6 and F7.
+    enum Page { case none, scores, controls, scoring }
 
     let atlas: Atlas
     let renderer: Renderer
@@ -38,21 +40,34 @@ final class GameScene {
     private var accumulator = 0.0
     private let fixedStep = 1.0 / 120.0
 
-    // 720 x 768 playfield centered inside an 844-unit tall world with side HUD panels & clean top/bottom margins.
-    private let viewWorldHeight: Float = 844
-    private let cam = SIMD2<Float>(Float(ArenaSpec.width / 2), Float(ArenaSpec.height / 2))
-    private var viewPoints = CGSize(width: 1440, height: 900)
-    private var pixelHeight: Float = 1800
+    // The 720 x 768 play field fills the 4:3 picture's height between the score line along the top (44 of the
+    // picture's 768 points) and a 24-point band along the bottom (spare heroes, round, bonus); black either side.
+    // The picture's centre sits 10 points (in field units) above the field's, as the top band is 20 points deeper.
+    private let viewWorldHeight = Float(ArenaSpec.height) * 768 / 700
+    private let cam = SIMD2<Float>(Float(ArenaSpec.width / 2), Float(ArenaSpec.height / 2) + Float(ArenaSpec.height) * 10 / 700)
+    private var viewPoints = CGSize(width: 1024, height: 768)
+    private var pixelHeight: Float = 1536
 
-    private var menuIndex = 0
-    private var menuRects: [CGRect] = []
     private var banner: Banner?
     private var fade: Float = 0
     private var gameOverTime = 0.0
-    private var lastMouse: CGPoint?
     private var muted = false
     private var lastPhaseKey = ""
     private var prevHammer = false
+    /// The score being entered in the table, and where it went (to highlight it on the title page).
+    private var pendingEntryScore: Int?
+    private var lastPlacedRank: Int?
+    /// F8: keyboard only (the default), or a joystick as well; kept between runs. No mouse: the game needs too many keys.
+    private var controlMode = ControlMode(rawValue: UserDefaults.standard.string(forKey: "controlMode") ?? "") ?? .keys
+    /// The control modes this game offers.
+    private let controlModes: [ControlMode] = [.keys, .joystick]
+    private var musicOn = true
+    private let musicVolumeOn: Double
+    private var page: Page = .none
+    /// The function-key strip's place in the host view (points, y up), the view's size, and the key under the mouse.
+    var stripRect: CGRect = .zero
+    var hostViewSize: CGSize = .zero
+    var stripHover: Int?
 
     init(renderer: Renderer, audio: AudioEngine, input: InputManager) {
         self.renderer = renderer
@@ -60,17 +75,13 @@ final class GameScene {
         self.audio = audio
         self.input = input
         self.engine = GameEngine()
+        musicVolumeOn = audio.musicVolume
+        if !controlModes.contains(controlMode) { controlMode = .keys }
         renderer.setEmptyField()
         audio.startSong(Song.title, loop: true)
     }
 
     private var scale: Float { Float(viewPoints.height) / viewWorldHeight }
-    private var arenaRect: CGRect {
-        let s = CGFloat(scale)
-        let left = viewPoints.width / 2 - CGFloat(ArenaSpec.width) / 2 * s
-        let bottom = viewPoints.height / 2 - CGFloat(cam.y) * s
-        return CGRect(x: left, y: bottom, width: CGFloat(ArenaSpec.width) * s, height: CGFloat(ArenaSpec.height) * s)
-    }
 
     /// Converts engine Y-down logical coordinate to Y-up renderer world coordinate.
     @inline(__always) private func w(_ p: Vec2) -> SIMD2<Float> {
@@ -88,6 +99,8 @@ final class GameScene {
     private var palette: StagePalette { engine.blueprint.palette }
     private var isTitle: Bool { if case .title = engine.phase { return true }; return false }
     private var isEntry: Bool { if case .highScoreEntry = engine.phase { return true }; return false }
+    private var isGameOver: Bool { engine.phase == .gameOver }
+    private var isRetro: Bool { displayMode != .modern }
 
     // MARK: - Commands
 
@@ -96,34 +109,53 @@ final class GameScene {
         effects.reset()
         fade = 0
         overlay = .none
+        page = .none
         input.clearAll()
         audio.startSong(nil, loop: false)
         audio.hammerOn = false
         banner = Banner(title: engine.currentStage.meterTitle,
                         subtitle: "ROUND \(engine.round)  ·  \(palette.name.uppercased())",
                         time: 0, duration: 2.0, tint: palette.hudAccent.tint)
-        menuIndex = 0
         lastPhaseKey = ""
     }
 
     private func returnToTitle() {
         engine.returnToTitle()
         overlay = .none
+        page = .none
+        banner = nil
         input.clearAll()
         effects.reset()
         audio.hammerOn = false
         audio.startSong(Song.title, loop: true)
-        menuIndex = 0
         fade = 0
     }
 
     func pauseIfPlaying() {
-        if !isTitle && !isEntry, overlay == .none, !engine.isPaused {
+        if !isTitle && !isEntry && !isGameOver, overlay == .none, !engine.isPaused {
             engine.togglePause()
             overlay = .paused
-            menuIndex = 0
             audio.hammerOn = false
             input.clearAll()
+        }
+    }
+
+    private func resume() {
+        guard overlay == .paused else { return }
+        if engine.isPaused { engine.togglePause() }
+        overlay = .none
+        input.clearAll()
+    }
+
+    /// Leaves the game for the title page, by way of the initials if the score makes the table.
+    private func abandonGame() {
+        overlay = .none
+        if engine.abandonToHighScoreEntry() {
+            input.clearAll()
+            audio.hammerOn = false
+            watchPhase()
+        } else {
+            returnToTitle()
         }
     }
 
@@ -132,9 +164,63 @@ final class GameScene {
         audio.masterMuted = muted
     }
 
+    func toggleMusic() {
+        musicOn.toggle()
+        audio.musicVolume = musicOn ? musicVolumeOn : 0
+    }
+
+    /// F12: Hi-Res or the BBC Micro picture.
     func cycleDisplayMode() {
-        displayMode = RenderDisplayMode(rawValue: (displayMode.rawValue + 1) % RenderDisplayMode.allCases.count) ?? .modern
-        banner = Banner(title: displayMode.title, subtitle: "DISPLAY MODE", time: 0, duration: 1.5, tint: color(0.75, 0.92, 1))
+        displayMode = displayMode == .modern ? .micro : .modern
+    }
+
+    // MARK: - Function keys
+
+    /// The twelve keys on the strip, as they stand now.
+    func stripKeys() -> [StripKey] {
+        let paused = overlay == .paused
+        let playing = !isTitle && !isEntry
+        return [
+            StripKey(label: "F1", title: isTitle ? "PLAY" : (paused ? "RESUME" : "PLAYING"),
+                     state: isTitle || paused ? .normal : (isEntry ? .dim : .on)),
+            StripKey(label: "F2", title: "PAUSE", status: paused ? "ON" : "",
+                     state: playing && !isGameOver ? (paused ? .on : .normal) : .dim),
+            StripKey(label: "F3", title: "SOUND", status: muted ? "OFF" : "ON"),
+            StripKey(label: "F4", title: "MUSIC", status: musicOn ? "ON" : "OFF"),
+            StripKey(label: "F5", title: "HI-SCORES", state: isTitle ? (page == .scores ? .on : .normal) : .dim),
+            StripKey(label: "F6", title: "CONTROLS", state: isTitle ? (page == .controls ? .on : .normal) : .dim),
+            StripKey(label: "F7", title: "SCORING", state: isTitle ? (page == .scoring ? .on : .normal) : .dim),
+            StripKey(label: "F8", title: "CONTROL", status: controlMode.title, state: isTitle || paused ? .normal : .dim),
+            .unused(9),
+            StripKey(label: "F10", title: "FULLSCRN"),
+            StripKey(label: "F11", title: "TITLE", state: playing ? .normal : .dim),
+            StripKey(label: "F12", title: "HI-RES", status: isRetro ? "OFF" : "ON", state: isRetro ? .normal : .on),
+        ]
+    }
+
+    /// A function key pressed, or its button on the strip clicked (1-12).
+    func pressKey(_ f: Int) {
+        let keys = stripKeys()
+        guard (1 ... 12).contains(f), keys[f - 1].state != .dim else { return }
+        switch f {
+        case 1:
+            if isTitle { audio.menuSelect(); startGame() } else if overlay == .paused { resume() }
+        case 2: if overlay == .paused { resume() } else { pauseIfPlaying() }
+        case 3: toggleMute()
+        case 4: toggleMusic()
+        case 5: page = page == .scores ? .none : .scores; audio.menuMove()
+        case 6: page = page == .controls ? .none : .controls; audio.menuMove()
+        case 7: page = page == .scoring ? .none : .scoring; audio.menuMove()
+        case 8:
+            let i = controlModes.firstIndex(of: controlMode) ?? 0
+            controlMode = controlModes[(i + 1) % controlModes.count]
+            UserDefaults.standard.set(controlMode.rawValue, forKey: "controlMode")
+            audio.menuMove()
+        case 10: host?.toggleFullscreen()
+        case 11: abandonGame()
+        case 12: cycleDisplayMode()
+        default: break
+        }
     }
 
     // MARK: - Update
@@ -146,6 +232,8 @@ final class GameScene {
         time += dt
         fade = min(1, fade + Float(dt) * 1.8)
 
+        input.setDevices(mouse: controlMode == .mouse, controller: controlMode == .joystick)
+        for (code, f) in KeyStrip.fKeyCodes where input.wasPressed(code) { pressKey(f) }
         if input.wasPressed(InputManager.K.m) && !isEntry { toggleMute() }
         if input.wasPressed(InputManager.K.g) && !isEntry { cycleDisplayMode() }
         if input.wasPressed(InputManager.K.f) && !isEntry { host?.toggleFullscreen() }
@@ -188,72 +276,20 @@ final class GameScene {
         input.endFrame()
     }
 
-    private func hoverMenu() {
-        if let m = input.mousePoint, m != lastMouse {
-            lastMouse = m
-            if let i = menuRects.firstIndex(where: { $0.contains(m) }), i != menuIndex {
-                menuIndex = i
-                audio.menuMove()
-            }
-        }
-    }
-
-    private func titleItems() -> [String] {
-        ["PLAY", "DISPLAY  \(displayMode.title)", "SOUND  \(muted ? "OFF" : "ON")", "QUIT"]
-    }
-
-    private func pauseItems() -> [String] {
-        ["RESUME", "DISPLAY  \(displayMode.title)", "SOUND  \(muted ? "OFF" : "ON")", "ABANDON GAME"]
-    }
-
     private func updateTitle(_ dt: Double) {
         stepEngine(dt, KillerGorillaCore.PlayerInput())
-        hoverMenu()
         let m = input.menu()
-        let items = titleItems()
-        if m.up { menuIndex = (menuIndex + items.count - 1) % items.count; audio.menuMove() }
-        if m.down { menuIndex = (menuIndex + 1) % items.count; audio.menuMove() }
+        if page != .none, m.back { page = .none; audio.menuMove(); return }
         if m.confirm {
-            if input.lastDevice == .mouse, let mp = input.mousePoint, !menuRects.isEmpty,
-               !menuRects.contains(where: { $0.contains(mp) }) {
-                audio.menuSelect()
-                startGame()
-                return
-            }
             audio.menuSelect()
-            switch menuIndex {
-            case 0: startGame()
-            case 1: cycleDisplayMode()
-            case 2: toggleMute()
-            default: host?.quitApp()
-            }
+            startGame()
         }
     }
 
     private func updatePaused() {
         audio.hammerOn = false
-        hoverMenu()
         let m = input.menu()
-        let items = pauseItems()
-        if m.pause || m.back || input.consumeControllerPauseEdge() {
-            engine.togglePause()
-            overlay = .none
-            input.clearAll()
-            return
-        }
-        if m.up { menuIndex = (menuIndex + items.count - 1) % items.count; audio.menuMove() }
-        if m.down { menuIndex = (menuIndex + 1) % items.count; audio.menuMove() }
-        if m.confirm {
-            audio.menuSelect()
-            switch menuIndex {
-            case 0: engine.togglePause(); overlay = .none; input.clearAll()
-            case 1: cycleDisplayMode()
-            case 2: toggleMute()
-            default:
-                engine.togglePause()
-                returnToTitle()
-            }
-        }
+        if m.pause || m.back || input.consumeControllerPauseEdge() { resume() }
     }
 
     private func updateEntry() {
@@ -367,6 +403,11 @@ final class GameScene {
                             time: 0, duration: 2.4, tint: color(1, 0.78, 0.25))
             effects.shake = 14
         case .highScoreEntry, .gameOver:
+            if case let .highScoreEntry(state) = engine.phase { pendingEntryScore = state.score }
+            if case .gameOver = engine.phase, lastPhaseKey == "entry", let sc = pendingEntryScore {
+                lastPlacedRank = engine.highScoreStore.entries.firstIndex { $0.score == sc }
+                pendingEntryScore = nil
+            }
             if !lastPhaseKey.hasPrefix("over") && !lastPhaseKey.hasPrefix("entry") {
                 audio.startSong(Song.gameOver, loop: false)
                 audio.hammerOn = false
@@ -457,14 +498,18 @@ final class GameScene {
             drawInitials(into: &hud, W: W, H: H)
         } else {
             drawHUD(into: &hud, W: W, H: H)
-            if overlay == .paused { drawMenuPanel(title: "PAUSED", items: pauseItems(), into: &hud, W: W, H: H) }
-        }
-        if input.lastDevice == .mouse, let m = input.mousePoint, isTitle || overlay == .paused {
-            hud.sprite("reticle", x: Float(m.x), y: Float(m.y), w: 22, h: 22, color: glow(color(1, 0.85, 0.35), 0.9))
+            if overlay == .paused { drawPaused(into: &hud, W: W, H: H) }
         }
         frame.world = world.items
         frame.hud = hud.items
-        frame.composite.a = SIMD4(Float(displayMode.rawValue), displayMode == .crt ? 0.58 : (displayMode == .micro ? 0.06 : 0.48), Float(time), fade)
+        if stripRect.width > 0, hostViewSize.width > 0 {
+            var strip = SpriteBatch(atlas: atlas)
+            KeyStrip.draw(stripKeys(), into: &strip, strip: stripRect, hover: stripHover)
+            frame.overlay = strip.items
+            let vw = Float(hostViewSize.width), vh = Float(hostViewSize.height)
+            frame.overlayXform = SIMD4(vw / 2, vh / 2, 2 / vw, 2 / vh)
+        }
+        frame.composite.a = SIMD4(Float(displayMode.rawValue), displayMode == .micro ? 0.06 : 0.48, Float(time), fade)
         frame.composite.flash = effects.screenFlash
     }
 
@@ -481,8 +526,6 @@ final class GameScene {
         u.rockA = lerp(color(0.10, 0.12, 0.22), pal.girderMain.tint, 0.18)
         u.rockB = lerp(color(0.18, 0.20, 0.30), pal.girderHighlight.tint, 0.25)
         u.rockC = engine.currentStage == .pieFactory ? color(1.0, 0.46, 0.12) : color(1.0, 0.76, 0.32)
-        u.edge = pal.hudPrimary.tint
-        u.cave = color(0.025, 0.028, 0.042)
 
         var lights: [(SIMD4<Float>, SIMD4<Float>)] = []
         if let oilPos = engine.blueprint.oilDrumPos {
@@ -563,10 +606,12 @@ final class GameScene {
                 let subSpans: [(Double, Double, Float)]
                 if collapseY > 0 && engine.currentStage == .rivets && seg.id >= 1 && seg.id <= 4 {
                     var tmp: [(Double, Double, Float)] = []
-                    if ax < 224 { tmp.append((ax, min(bx, 224), 0)) }
-                    let mid0 = max(ax, 224.0), mid1 = min(bx, 496.0)
+                    // The middle drops: between the two columns of rivets.
+                    let c0 = bp.rivets.map(\.x).min() ?? 0, c1 = bp.rivets.map(\.x).max() ?? 0
+                    if ax < c0 { tmp.append((ax, min(bx, c0), 0)) }
+                    let mid0 = max(ax, c0), mid1 = min(bx, c1)
                     if mid1 > mid0 { tmp.append((mid0, mid1, collapseY)) }
-                    if bx > 496 { tmp.append((max(ax, 496), bx, 0)) }
+                    if bx > c1 { tmp.append((max(ax, c1), bx, 0)) }
                     subSpans = tmp
                 } else {
                     subSpans = [(ax, bx, 0)]
@@ -851,72 +896,90 @@ final class GameScene {
         }
     }
 
-    // MARK: - HUD & Overlays
+    // MARK: - HUD
+
+    private let black = RGBA(0, 0, 0, 1)
+    private let labelBlue = color(0.37, 0.82, 1.0)
+    private let gold = color(1, 0.85, 0.45)
+    private let grey = color(0.56, 0.64, 0.75)
+    private let ink = color(0.88, 0.94, 1)
+
+    private var meterLabel: String {
+        switch engine.currentStage {
+        case .girders: return "25M"
+        case .pieFactory: return "50M"
+        case .elevators: return "75M"
+        case .rivets: return "100M"
+        }
+    }
+
+    /// The score line along the top of the picture, as on the BBC: SCORE, HIGH and HEIGHT, on its own black band.
+    private func drawScoreLine(into h: inout SpriteBatch, W: Float, H: Float) {
+        let s = H / 768
+        let style: FontStyle = isRetro ? .mono : .display
+        let size = (isRetro ? 19 : 24) * s, track = (isRetro ? 1 : 3) * s
+        let y = H - 32 * s
+        let value = color(0.97, 0.98, 1.0)
+        h.rect(x: 0, y: H - 44 * s, w: W, h: 44 * s, color: black)
+        func pair(_ label: String, _ v: String, _ x: Float, _ align: TextAlign, _ lc: RGBA) {
+            let lw = h.textWidth(label + "  ", size: size, style: style, tracking: track)
+            let total = lw + h.textWidth(v, size: size, style: style, tracking: track)
+            let x0 = align == .left ? x : (align == .center ? x - total / 2 : x - total)
+            h.text(label, x: x0, y: y, size: size, style: style, color: lc, tracking: track)
+            h.text(v, x: x0 + lw, y: y, size: size, style: style, color: value, tracking: track)
+        }
+        pair("SCORE", String(format: "%06d", engine.score), 32 * s, .left, labelBlue)
+        pair("HIGH", String(format: "%06d", max(engine.score, engine.highScore)), W / 2, .center, color(1.0, 0.85, 0.43))
+        pair("HEIGHT", meterLabel, W - 32 * s, .right, labelBlue)
+    }
+
+    /// The band along the bottom of the picture, under the play field.
+    private func drawBottomBand(into h: inout SpriteBatch, W: Float, H: Float) {
+        h.rect(x: 0, y: 0, w: W, h: 24 * H / 768, color: black)
+    }
 
     private func drawHUD(into h: inout SpriteBatch, W: Float, H: Float) {
-        let s = max(0.65, min(1.6, H / 900))
-        let a = arenaRect
-        let leftX = Float(a.minX) / 2, rightX = (Float(a.maxX) + W) / 2
+        let s = H / 768
         let pal = palette
-        let label = color(0.78, 0.82, 0.90)
-        let bright = color(0.98, 0.98, 0.95)
+        drawScoreLine(into: &h, W: W, H: H)
+        drawBottomBand(into: &h, W: W, H: H)
 
-        h.text("SCORE", x: leftX, y: H - 76 * s, size: 15 * s, style: .body, align: .center, color: label, tracking: 3 * s)
-        h.glowText(String(format: "%06d", engine.score), x: leftX, y: H - 114 * s, size: 34 * s, style: .mono, color: bright, glowStrength: 0.35)
-        h.text("HIGH SCORE", x: leftX, y: H - 176 * s, size: 15 * s, style: .body, align: .center, color: pal.hudPrimary.tint, tracking: 3 * s)
-        h.glowText(String(format: "%06d", engine.highScore), x: leftX, y: H - 212 * s, size: 28 * s, style: .mono, color: bright * 0.88, glowStrength: 0.2)
+        // Spare heroes along the bottom left.
+        let pfx = isRetro ? "bbc_" : ""
+        for i in 0..<min(max(0, engine.lives - 1), 8) {
+            h.sprite(pfx + "heroIdle", x: (40 + Float(i) * 22) * s, y: 12 * s, w: 17 * s, h: 20 * s)
+        }
 
-        // Bonus countdown gauge
-        let lowBonus = engine.bonusRemaining <= 1000 && engine.bonusRemaining > 0
-        let bonusCol = lowBonus ? color(1, 0.25, 0.22) : color(1, 0.86, 0.26)
-        h.text("BONUS", x: leftX, y: H - 282 * s, size: 15 * s, style: .body, align: .center, color: label, tracking: 3 * s)
-        h.glowText("\(engine.bonusRemaining)", x: leftX, y: H - 322 * s, size: 36 * s, style: .display, color: bonusCol, glowStrength: lowBonus ? 0.85 : 0.45)
-        let barW: Float = 170 * s
-        let frac = Float(min(1.0, max(0.0, Double(engine.bonusRemaining) / 5000.0)))
-        h.rect(x: leftX - barW / 2, y: H - 344 * s, w: barW, h: 6 * s, color: color(0.16, 0.18, 0.24))
-        h.rect(x: leftX - barW / 2, y: H - 344 * s, w: barW * frac, h: 6 * s, color: bonusCol)
-
+        // The round, the rivets left on 100M and the hammer's time in the middle.
+        let cx = W / 2 - 60 * s
+        var info = "ROUND \(engine.round)"
+        if engine.currentStage == .rivets { info += "   RIVETS \(engine.intactRivetCount)/8" }
+        h.text(info, x: cx, y: 6 * s, size: 13 * s, style: .mono, align: .center, color: ink)
         if engine.hero.isHoldingHammer {
             let pulse = 0.75 + 0.25 * sinf(Float(time) * 14)
             let hFrac = Float(min(1.0, max(0.0, engine.hero.hammerTimer / ArenaSpec.hammerDuration)))
-            h.text("HAMMER", x: leftX, y: H - 396 * s, size: 14 * s, style: .body, align: .center, color: color(1, 0.86, 0.28), tracking: 3 * s)
-            h.rect(x: leftX - barW / 2, y: H - 416 * s, w: barW, h: 7 * s, color: color(0.2, 0.16, 0.08))
-            h.rect(x: leftX - barW / 2, y: H - 416 * s, w: barW * hFrac, h: 7 * s, color: glow(color(1, 0.82, 0.18), 1.3 * pulse))
+            let hx = W / 2 + 130 * s, hw = 70 * s
+            h.text("HAMMER", x: hx - 8 * s, y: 6 * s, size: 13 * s, style: .body, align: .right, color: color(1, 0.86, 0.28), tracking: 2 * s)
+            h.rect(x: hx, y: 8 * s, w: hw, h: 8 * s, color: color(0.2, 0.16, 0.08))
+            h.rect(x: hx, y: 8 * s, w: hw * hFrac, h: 8 * s, color: isRetro ? color(1, 0.82, 0.18) : glow(color(1, 0.82, 0.18), 1.3 * pulse))
         }
 
-        // Right panel: Stage meter badge, Palette name, Round & Heroes
-        let meterLabel: String
-        switch engine.currentStage {
-        case .girders: meterLabel = "25M"
-        case .pieFactory: meterLabel = "50M"
-        case .elevators: meterLabel = "75M"
-        case .rivets: meterLabel = "100M"
-        }
-        h.text("HEIGHT", x: rightX, y: H - 76 * s, size: 15 * s, style: .body, align: .center, color: label, tracking: 3 * s)
-        h.glowText(meterLabel, x: rightX, y: H - 122 * s, size: 42 * s, style: .display, color: pal.hudAccent.tint, glowStrength: 0.55)
-        h.text(pal.name.uppercased(), x: rightX, y: H - 152 * s, size: 13 * s, style: .body, align: .center, color: pal.girderHighlight.tint, tracking: 2 * s)
-        h.text("ROUND  \(engine.round)", x: rightX, y: H - 186 * s, size: 16 * s, style: .mono, align: .center, color: bright * 0.9)
-
-        let pfx = displayMode == .modern ? "" : "bbc_"
-        h.text("HEROES", x: rightX, y: H - 242 * s, size: 15 * s, style: .body, align: .center, color: label, tracking: 3 * s)
-        let n = min(engine.lives, 6)
-        for i in 0..<n {
-            h.sprite(pfx + "heroIdle", x: rightX + (Float(i) - Float(n - 1) / 2) * 32 * s, y: H - 278 * s, w: 28 * s, h: 32 * s)
-        }
-
-        if engine.currentStage == .rivets {
-            h.text("RIVETS LEFT", x: rightX, y: H - 344 * s, size: 14 * s, style: .body, align: .center, color: label, tracking: 2 * s)
-            h.glowText("\(engine.intactRivetCount) / 8", x: rightX, y: H - 380 * s, size: 28 * s, style: .mono,
-                       color: color(1, 0.85, 0.25), glowStrength: 0.4)
-        }
-
-        drawControls(into: &h, x: rightX, y: 200 * s, s: s)
-        h.text("M mute   G \(displayMode.title.lowercased())   Esc pause", x: W / 2, y: 14 * s, size: 12 * s, style: .body,
-               align: .center, color: color(0.55, 0.60, 0.68), tracking: 1 * s)
+        // The bonus countdown along the bottom right.
+        let lowBonus = engine.bonusRemaining <= 1000 && engine.bonusRemaining > 0
+        let bonusCol = lowBonus ? color(1, 0.25, 0.22) : color(1, 0.86, 0.26)
+        let blink: Float = lowBonus ? (Int(time * 4) % 2 == 0 ? 1 : 0.4) : 1
+        let frac = Float(min(1.0, max(0.0, Double(engine.bonusRemaining) / 5000.0)))
+        let gw = 150 * s, gh = 8 * s
+        let gx = W - 32 * s - gw
+        h.rect(x: gx, y: 8 * s, w: gw, h: gh, color: color(0.16, 0.18, 0.24))
+        h.rect(x: gx, y: 8 * s, w: gw * frac, h: gh, color: isRetro ? bonusCol * blink : glow(bonusCol, 1.2 * blink))
+        h.text("BONUS", x: gx - 62 * s, y: 6 * s, size: 13 * s, style: .body, align: .right, color: grey, tracking: 2 * s)
+        h.text("\(engine.bonusRemaining)", x: gx - 8 * s, y: 6 * s, size: 13 * s, style: .mono, align: .right, color: bonusCol * blink)
 
         if let bn = banner { drawBanner(bn, into: &h, W: W, H: H, s: s) }
         if case .gameOver = engine.phase {
-            h.glowText("GAME OVER", x: W / 2, y: H / 2, size: 64 * s, style: .display, color: pal.hudPrimary.tint, glowStrength: 0.85, tracking: 8 * s)
+            h.glowText("GAME OVER", x: W / 2, y: H / 2, size: 64 * s, style: .display, color: pal.hudPrimary.tint,
+                       glowStrength: isRetro ? 0 : 0.85, tracking: 8 * s)
         }
     }
 
@@ -931,119 +994,175 @@ final class GameScene {
         }
     }
 
-    // MARK: - Title & Menus
-
-    private func drawMenuPanel(title: String, items: [String], into h: inout SpriteBatch, W: Float, H: Float) {
-        let s = max(0.65, min(1.6, H / 900))
-        h.rect(x: 0, y: 0, w: W, h: H, color: RGBA(0, 0, 0, 0.58))
-        h.glowText(title, x: W / 2, y: H * 0.63, size: 56 * s, style: .display, color: color(1, 0.85, 0.35), glowStrength: 0.55, tracking: 10 * s)
-        drawMenuItems(items, into: &h, W: W, topY: H * 0.50, s: s)
+    /// The pause screen: no menu, the keys are on the strip.
+    private func drawPaused(into h: inout SpriteBatch, W: Float, H: Float) {
+        let s = H / 768
+        h.rect(x: 0, y: 24 * s, w: W, h: H - 68 * s, color: RGBA(0, 0, 0, 0.6))
+        h.glowText("PAUSED", x: W / 2, y: H * 0.54, size: 56 * s, style: .display, color: color(1, 0.92, 0.8), glowStrength: 0.5,
+                   tracking: 10 * s)
+        h.text("F2 OR ESC TO CARRY ON     F11 FOR THE TITLE PAGE", x: W / 2, y: H * 0.44, size: 15 * s, style: .body, align: .center,
+               color: color(0.84, 0.84, 0.92), tracking: 1.5 * s)
     }
 
-    private func drawMenuItems(_ items: [String], into h: inout SpriteBatch, W: Float, topY: Float, s: Float) {
-        menuRects = []
-        for (i, item) in items.enumerated() {
-            let y = topY - Float(i) * 44 * s
-            let sel = i == menuIndex
-            let tw = h.textWidth(item, size: 23 * s, style: .display, tracking: 3 * s)
-            menuRects.append(CGRect(x: CGFloat(W / 2 - tw / 2 - 30 * s), y: CGFloat(y - 12 * s),
-                                    width: CGFloat(tw + 60 * s), height: CGFloat(38 * s)))
-            if sel {
-                let pulse = 0.75 + 0.25 * sinf(Float(time) * 6)
-                h.segment("vignetteBar", from: SIMD2(W / 2 - tw / 2 - 60 * s, y + 9 * s), to: SIMD2(W / 2 + tw / 2 + 60 * s, y + 9 * s),
-                          thickness: 32 * s, color: glow(color(1.0, 0.35, 0.16), 0.42 * pulse))
-                h.text("›", x: W / 2 - tw / 2 - 24 * s, y: y, size: 23 * s, style: .display, align: .center, color: color(1, 0.85, 0.35))
-            }
-            h.text(item, x: W / 2, y: y, size: 23 * s, style: .display, align: .center,
-                   color: sel ? color(1, 1, 1) : color(0.65, 0.68, 0.74), tracking: 3 * s)
-        }
-    }
+    // MARK: - Title page
 
     private func drawTitle(into h: inout SpriteBatch, W: Float, H: Float) {
-        let s = max(0.65, min(1.6, H / 900))
-        let a = arenaRect
-        let isRetro = displayMode != .modern
-        let pfx = isRetro ? "bbc_" : ""
-        h.rect(x: Float(a.minX), y: Float(a.minY), w: Float(a.width), h: Float(a.height), color: RGBA(0, 0, 0, isRetro ? 0.55 : 0.42))
-
-        let logoW = min(Float(a.width) * 0.88, 720 * s), logoH = logoW * (isRetro ? 200.0 / 960.0 : 280.0 / 1200.0)
-        let ly = H * 0.79
-        if !isRetro {
-            h.sprite("dot", x: W / 2, y: ly, w: logoW * 1.35, h: logoH * 1.5, color: glow(color(1.0, 0.36, 0.12), 0.24))
+        let s = H / 768
+        // The F5-F7 pages have a solid background of their own, so the field doesn't show through.
+        h.rect(x: 0, y: 24 * s, w: W, h: H - 68 * s,
+               color: page == .none ? RGBA(0, 0, 0, isRetro ? 0.55 : 0.45) : color(0.02, 0.016, 0.03))
+        drawScoreLine(into: &h, W: W, H: H)
+        drawBottomBand(into: &h, W: W, H: H)
+        switch page {
+        case .scores: drawScoresPage(into: &h, W: W, H: H); return
+        case .controls: drawControlsPage(into: &h, W: W, H: H); return
+        case .scoring: drawScoringPage(into: &h, W: W, H: H); return
+        case .none: break
         }
-        h.sprite(pfx + "logo", x: W / 2, y: ly, w: logoW, h: logoH)
-        h.text("CLIMB THE STEEL.  SAVE THE TOWER.", x: W / 2, y: ly - logoH * 0.56, size: 16 * s, style: .body, align: .center,
-               color: color(1, 0.86, 0.62), tracking: 5.5 * s)
-        drawMenuItems(titleItems(), into: &h, W: W, topY: H * 0.50, s: s)
 
-        // Left side panel: Cast & Scoring Legend
-        let leftX = Float(a.minX) / 2, rightX = (Float(a.maxX) + W) / 2
-        h.text("HAZARDS & POINTS", x: leftX, y: H * 0.73, size: 17 * s, style: .display, align: .center, color: color(1, 0.82, 0.35), tracking: 4 * s)
-        let rows: [(String, Float, String)] = [
-            (pfx + "hammer", 32, "Smash Barrel   \(KillerGorillaScoring.barrelSmash)"),
-            (pfx + "fireball0", 30, "Smash Fireball   \(KillerGorillaScoring.fireballSmash)"),
-            (pfx + "barrelRoll", 28, "Leap Over   \(KillerGorillaScoring.jumpOver)"),
-            (pfx + "rivet", 26, "Pop Rivet   \(KillerGorillaScoring.rivetPop)"),
-            (pfx + "purse", 28, "Collectibles   300–800")
-        ]
-        for (i, r) in rows.enumerated() {
-            let y = H * 0.73 - 54 * s - Float(i) * 52 * s
-            h.sprite(r.0, x: leftX - 96 * s, y: y + 7 * s, w: r.1 * s, h: r.1 * s)
-            h.text(r.2, x: leftX - 66 * s, y: y, size: 15.5 * s, style: .body, color: color(0.90, 0.93, 0.96))
-        }
-        h.text("Clear 25m, 50m, 75m and 100m.", x: leftX, y: H * 0.73 - 332 * s, size: 13 * s, style: .body,
-               align: .center, color: color(0.72, 0.78, 0.86))
-        h.text("Extra Hero at \(KillerGorillaScoring.firstExtraLifeScore) pts.", x: leftX, y: H * 0.73 - 352 * s, size: 13 * s, style: .body,
-               align: .center, color: color(0.72, 0.78, 0.86))
-
-        // Right side panel: Alternates Controls <-> High Scores every 8s
-        if Int(time / 8) % 2 == 1 {
-            h.text("HIGH SCORES", x: rightX, y: H * 0.73, size: 17 * s, style: .display, align: .center,
-                   color: color(1, 0.82, 0.35), tracking: 4 * s)
-            for (i, e) in engine.highScoreStore.entries.prefix(8).enumerated() {
-                let y = H * 0.73 - 38 * s - Float(i) * 27 * s
-                h.text("\(i + 1). \(e.initials)", x: rightX - 98 * s, y: y, size: 16 * s, style: .mono, color: color(0.88, 0.92, 0.96))
-                h.text("\(e.score)", x: rightX + 98 * s, y: y, size: 16 * s, style: .mono, align: .right, color: color(1, 0.86, 0.45))
-            }
+        var ly = H * 0.68
+        let tagY: Float
+        if isRetro {
+            let r = BBCTitle.red, y = BBCTitle.yellow, m = BBCTitle.magenta
+            // In the open sky between the score line and the damsel's head, clear of the girders, the gorilla
+            // and the damsel, on its own black so nothing shows between the letters.
+            let width = min(Float(ArenaSpec.width) * scale * 0.9, 600 * s), p = min(13 * s, width / 111)
+            ly = H - 44 * s - 6 * s - 5 * p
+            h.rect(x: W / 2 - 111 * p / 2 - 12 * s, y: ly - 5 * p, w: 111 * p + 24 * s, h: 10 * p, color: black)
+            BBCTitle.draw("KILLER GORILLA", into: &h, cx: W / 2, cy: ly, width: width, maxPixel: 13 * s, rows: [y, y, y, r, r, r, m, m])
+            // The tagline goes in the gap between the second and third girders.
+            tagY = H * 0.55
         } else {
-            drawControls(into: &h, x: rightX, y: H * 0.73, s: s)
+            let logoW = min(W * 0.66, 680 * s), logoH = logoW * 280 / 1200
+            h.sprite("dot", x: W / 2, y: ly, w: logoW * 1.35, h: logoH * 1.5, color: glow(color(1.0, 0.36, 0.12), 0.24))
+            h.sprite("logo", x: W / 2, y: ly, w: logoW, h: logoH)
+            tagY = ly - logoH * 0.6
         }
-        h.text("M mute   G display   F full screen   Esc pause", x: W / 2, y: 22 * s, size: 13 * s, style: .body,
-               align: .center, color: color(0.55, 0.60, 0.68), tracking: 1 * s)
+        // Each line of text on its own translucent black, so girders and ladders don't run through it.
+        let tagStyle: FontStyle = isRetro ? .mono : .body
+        let tag = "CLIMB THE STEEL.  SAVE THE TOWER."
+        backing(&h, cx: W / 2, y: tagY, w: h.textWidth(tag, size: 16 * s, style: tagStyle, tracking: 5 * s), size: 16 * s, s: s)
+        h.text(tag, x: W / 2, y: tagY, size: 16 * s, style: tagStyle, align: .center, color: color(1, 0.86, 0.62), tracking: 5 * s)
+
+        let blink: Float = Int(time * 2) % 2 == 0 ? 1 : 0.55
+        let press = "PRESS SPACE OR F1 TO PLAY", pressStyle: FontStyle = isRetro ? .mono : .display
+        backing(&h, cx: W / 2, y: H * 0.31, w: h.textWidth(press, size: 25 * s, style: pressStyle, tracking: 3 * s), size: 25 * s, s: s)
+        h.glowText(press, x: W / 2, y: H * 0.31, size: 25 * s, style: pressStyle, color: gold * blink,
+                   glowStrength: isRetro ? 0 : 0.3, tracking: 3 * s)
+        let top3 = engine.highScoreStore.entries.prefix(3)
+        if !top3.isEmpty {
+            let y0 = H * 0.23, y1 = H * 0.23 - Float(top3.count - 1) * 26 * s
+            h.rect(x: W / 2 - 134 * s, y: y1 - 12 * s, w: 268 * s, h: y0 - y1 + 36 * s, color: panel)
+        }
+        for (i, e) in top3.enumerated() {
+            let y = H * 0.23 - Float(i) * 26 * s
+            let c = lastPlacedRank == i ? gold : ink
+            h.text("\(i + 1).", x: W / 2 - 110 * s, y: y, size: 18 * s, style: .mono, color: labelBlue)
+            h.text(e.initials, x: W / 2 - 70 * s, y: y, size: 18 * s, style: .mono, color: c)
+            h.text("\(e.score)", x: W / 2 + 110 * s, y: y, size: 18 * s, style: .mono, align: .right, color: c)
+        }
+        let hint = "F5 HIGH SCORES   ·   F6 CONTROLS   ·   F7 SCORING"
+        backing(&h, cx: W / 2, y: H * 0.07, w: h.textWidth(hint, size: 14 * s, style: tagStyle, tracking: 1 * s), size: 14 * s, s: s)
+        h.text(hint, x: W / 2, y: H * 0.07, size: 14 * s, style: tagStyle, align: .center, color: grey, tracking: 1 * s)
     }
 
-    private func drawControls(into h: inout SpriteBatch, x: Float, y: Float, s: Float) {
-        let rows: [(String, String)]
-        let heading: String
-        switch input.lastDevice {
-        case .playstation:
-            heading = "DUALSENSE"
-            rows = [("Walk / Climb", "Stick / D-pad"), ("Jump", "✕  □  R1"), ("Pause", "Options")]
-        case .xbox:
-            heading = "XBOX"
-            rows = [("Walk / Climb", "Stick / D-pad"), ("Jump", "A  X  RB"), ("Pause", "Menu")]
-        case .gamepad:
-            heading = "CONTROLLER"
-            rows = [("Walk / Climb", "Left stick / D-pad"), ("Jump", "A / X / R1"), ("Pause", "Menu")]
-        case .mouse:
-            heading = "MOUSE / TRACKPAD"
-            rows = [("Walk / Climb", "Follows cursor"), ("Jump", "Click"), ("Pause", "Esc / P")]
-        case .keyboard:
-            heading = "KEYBOARD"
-            rows = [("Walk / Climb", "Arrows or WASD"), ("Jump", "Space / Z / Shift"), ("Pause", "Esc / P")]
+    /// Behind title text: 70% black in Hi-Res; solid black in the BBC Micro picture, whose field is already
+    /// black, so girders and ladders stop cleanly at the panel's edge.
+    private var panel: RGBA { isRetro ? RGBA(0, 0, 0, 1) : RGBA(0, 0, 0, 0.7) }
+
+    /// A black panel behind one line of text centred on cx, with a little padding.
+    private func backing(_ h: inout SpriteBatch, cx: Float, y: Float, w: Float, size: Float, s: Float) {
+        h.rect(x: cx - w / 2 - 14 * s, y: y - 0.45 * size - 4 * s, w: w + 28 * s, h: size * 1.45 + 8 * s, color: panel)
+    }
+
+    private func pageHeading(_ title: String, into h: inout SpriteBatch, W: Float, H: Float) {
+        let s = H / 768
+        h.glowText(title, x: W / 2, y: H * 0.80, size: 40 * s, style: .display, color: gold, glowStrength: isRetro ? 0 : 0.4,
+                   tracking: 6 * s)
+    }
+
+    private func pageFooter(into h: inout SpriteBatch, W: Float, H: Float) {
+        let s = H / 768
+        h.text("ESC TO CLOSE   ·   SPACE TO PLAY", x: W / 2, y: H * 0.07, size: 14 * s, style: .body, align: .center,
+               color: grey, tracking: 1 * s)
+    }
+
+    /// F5: the whole high-score table.
+    private func drawScoresPage(into h: inout SpriteBatch, W: Float, H: Float) {
+        let s = H / 768
+        pageHeading("HIGH SCORES", into: &h, W: W, H: H)
+        let top = H * 0.70
+        h.text("NAME", x: W / 2 - 150 * s, y: top, size: 14 * s, style: .body, color: grey, tracking: 2 * s)
+        h.text("SCORE", x: W / 2 + 70 * s, y: top, size: 14 * s, style: .body, align: .right, color: grey, tracking: 2 * s)
+        h.text("ROUND", x: W / 2 + 190 * s, y: top, size: 14 * s, style: .body, align: .right, color: grey, tracking: 2 * s)
+        for (i, e) in engine.highScoreStore.entries.prefix(8).enumerated() {
+            let y = top - 44 * s - Float(i) * 40 * s
+            let c = lastPlacedRank == i ? gold : ink
+            h.text("\(i + 1).", x: W / 2 - 200 * s, y: y, size: 22 * s, style: .mono, color: labelBlue)
+            h.text(e.initials, x: W / 2 - 150 * s, y: y, size: 22 * s, style: .mono, color: c)
+            h.text("\(e.score)", x: W / 2 + 70 * s, y: y, size: 22 * s, style: .mono, align: .right, color: c)
+            h.text("\(e.round)", x: W / 2 + 190 * s, y: y, size: 22 * s, style: .mono, align: .right, color: grey)
         }
-        h.text(heading, x: x, y: y, size: 17 * s, style: .display, align: .center, color: color(0.45, 0.92, 1.0), tracking: 4 * s)
+        pageFooter(into: &h, W: W, H: H)
+    }
+
+    /// F6: the keyboard and the controller.
+    private func drawControlsPage(into h: inout SpriteBatch, W: Float, H: Float) {
+        let s = H / 768
+        pageHeading("CONTROLS", into: &h, W: W, H: H)
+        let groups: [(String, [(String, String)])] = [
+            ("KEYBOARD", [("Walk / Climb", "← → ↑ ↓  or  W A S D"), ("Jump", "Space  Z  J  Shift"), ("Pause", "F2  Esc  P")]),
+            ("CONTROLLER", [("Walk / Climb", "Left stick or D-pad"), ("Jump", "A / ✕, X / □ or RB / R1"), ("Pause", "Menu / Options")]),
+        ]
+        var y = H * 0.68
+        for (heading, rows) in groups {
+            h.text(heading, x: W / 2, y: y, size: 16 * s, style: .display, align: .center, color: labelBlue, tracking: 3 * s)
+            y -= 30 * s
+            for r in rows {
+                h.text(r.0.uppercased(), x: W / 2 - 20 * s, y: y, size: 14 * s, style: .body, align: .right, color: color(0.62, 0.72, 0.82),
+                       tracking: 2 * s)
+                h.text(r.1, x: W / 2, y: y, size: 16 * s, style: .body, color: color(0.92, 0.96, 1))
+                y -= 26 * s
+            }
+            y -= 22 * s
+        }
+        h.text("F8 CHOOSES KEYS OR JOYSTICK   ·   NOW: \(controlMode.title)", x: W / 2, y: H * 0.105, size: 15 * s, style: .body,
+               align: .center, color: color(1, 0.85, 0.45), tracking: 1.5 * s)
+        pageFooter(into: &h, W: W, H: H)
+    }
+
+    /// F7: what each feat is worth.
+    private func drawScoringPage(into h: inout SpriteBatch, W: Float, H: Float) {
+        let s = H / 768
+        pageHeading("SCORING", into: &h, W: W, H: H)
+        h.text("Climb 25M, 50M, 75M and 100M to reach the gorilla. The bonus counts down: what is left is yours.", x: W / 2,
+               y: H * 0.71, size: 16 * s, style: .body, align: .center, color: color(0.86, 0.88, 0.95))
+        let pfx = isRetro ? "bbc_" : ""
+        let rows: [(String, Float, String, String)] = [
+            ("barrelRoll", 30, "Leap over a barrel", "\(KillerGorillaScoring.jumpOver)"),
+            ("hammer", 32, "Smash a barrel", "\(KillerGorillaScoring.barrelSmash)"),
+            ("fireball0", 30, "Smash a fireball", "\(KillerGorillaScoring.fireballSmash)"),
+            ("pieTub", 32, "Smash a pie tub", "\(KillerGorillaScoring.pieSmash)"),
+            ("rivet", 26, "Pop a rivet", "\(KillerGorillaScoring.rivetPop)"),
+            ("purse", 30, "Purse, parasol or hat", "300 - 800"),
+        ]
         for (i, r) in rows.enumerated() {
-            let yy = y - 34 * s - Float(i) * 46 * s
-            h.text(r.0.uppercased(), x: x, y: yy, size: 13 * s, style: .body, align: .center, color: color(0.64, 0.70, 0.78), tracking: 2 * s)
-            h.text(r.1, x: x, y: yy - 20 * s, size: 15.5 * s, style: .body, align: .center, color: color(0.94, 0.96, 0.98))
+            let y = H * 0.60 - Float(i) * 50 * s
+            h.sprite(pfx + r.0, x: W / 2 - 190 * s, y: y + 7 * s, w: r.1 * s, h: r.1 * s)
+            h.text(r.2, x: W / 2 - 140 * s, y: y, size: 20 * s, style: .body, color: color(0.90, 0.95, 1))
+            h.text(r.3, x: W / 2 + 210 * s, y: y, size: 20 * s, style: .mono, align: .right, color: gold)
         }
+        h.text("An extra hero at \(KillerGorillaScoring.firstExtraLifeScore.formatted()) points, then every \(KillerGorillaScoring.extraLifeInterval.formatted()).",
+               x: W / 2, y: H * 0.14, size: 16 * s, style: .body, align: .center, color: color(0.72, 0.82, 0.90))
+        pageFooter(into: &h, W: W, H: H)
     }
 
     private func drawInitials(into h: inout SpriteBatch, W: Float, H: Float) {
         guard case let .highScoreEntry(state) = engine.phase else { return }
-        let s = max(0.65, min(1.6, H / 900))
-        h.rect(x: 0, y: 0, w: W, h: H, color: RGBA(0, 0, 0, 0.55))
+        let s = H / 768
+        h.rect(x: 0, y: 24 * s, w: W, h: H - 68 * s, color: RGBA(0, 0, 0, 0.55))
+        drawScoreLine(into: &h, W: W, H: H)
+        drawBottomBand(into: &h, W: W, H: H)
         h.glowText("NEW HIGH SCORE", x: W / 2, y: H * 0.68, size: 50 * s, style: .display, color: color(1, 0.85, 0.35),
                    glowStrength: 0.65, tracking: 8 * s)
         h.text("\(state.score)", x: W / 2, y: H * 0.60, size: 34 * s, style: .mono, align: .center, color: color(1, 1, 1))

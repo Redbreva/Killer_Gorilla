@@ -7,7 +7,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")"
-VERSION="${1:-1.2}"
+VERSION="${1:-1.3}"
 NAME="Killer-Gorilla-v${VERSION}-macOS-arm64"
 BUILD_DIR="${KILLER_GORILLA_BUILD_DIR:-$HOME/Developer/Builds/Killer_Gorilla}"
 DIST="$BUILD_DIR/dist"

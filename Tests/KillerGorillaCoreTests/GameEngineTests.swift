@@ -16,23 +16,23 @@ final class GameEngineTests: XCTestCase {
         let engine = GameEngine(highScoreStore: store)
         engine.loadStageForTesting(.girders, round: 1)
 
-        // Start on bottom sloped girder near x = 278 (broken ladder) -> cannot climb past gap
-        let yBroken = engine.blueprint.girders[0].y(atX: 278)
-        engine.setHeroForTesting(pos: Vec2(278, yBroken))
+        // Start on bottom sloped girder at x = 560 (broken ladder) -> cannot climb past gap
+        let yBroken = engine.blueprint.girders[0].y(atX: 560)
+        engine.setHeroForTesting(pos: Vec2(560, yBroken))
         for _ in 0..<80 {
             engine.update(dt: 1.0 / 60.0, input: PlayerInput(moveY: -1.0))
         }
-        XCTAssertGreaterThan(engine.hero.pos.y, engine.blueprint.girders[1].y(atX: 278) + 20.0)
+        XCTAssertGreaterThan(engine.hero.pos.y, engine.blueprint.girders[1].y(atX: 560) + 20.0)
 
-        // Move to solid ladder at x = 580 -> climbs cleanly all the way up to Deck 1
-        let ySolid = engine.blueprint.girders[0].y(atX: 580)
-        engine.setHeroForTesting(pos: Vec2(580, ySolid))
+        // Move to solid ladder at x = 940 -> climbs cleanly all the way up to Deck 1
+        let ySolid = engine.blueprint.girders[0].y(atX: 940)
+        engine.setHeroForTesting(pos: Vec2(940, ySolid))
         for _ in 0..<90 {
             engine.update(dt: 1.0 / 60.0, input: PlayerInput(moveY: -1.0))
         }
         XCTAssertFalse(engine.hero.onLadder)
         XCTAssertTrue(engine.hero.onGround)
-        XCTAssertEqual(engine.hero.pos.y, engine.blueprint.girders[1].y(atX: 580), accuracy: 1.5)
+        XCTAssertEqual(engine.hero.pos.y, engine.blueprint.girders[1].y(atX: 940), accuracy: 1.5)
     }
 
     func testJumpingOverRollingBarrelAwards100Points() {
@@ -226,8 +226,8 @@ final class GameEngineTests: XCTestCase {
         let engine = GameEngine(highScoreStore: store)
         engine.loadStageForTesting(.girders, round: 1)
 
-        let yBroken = engine.blueprint.girders[0].y(atX: 278)
-        engine.setHeroForTesting(pos: Vec2(278, yBroken))
+        let yBroken = engine.blueprint.girders[0].y(atX: 560)
+        engine.setHeroForTesting(pos: Vec2(560, yBroken))
 
         for _ in 0..<45 {
             engine.update(dt: 1.0 / 60.0, input: PlayerInput(moveY: -1.0))
@@ -251,6 +251,55 @@ final class GameEngineTests: XCTestCase {
         XCTAssertFalse(engine.hero.onLadder)
         XCTAssertTrue(engine.hero.onGround)
         XCTAssertEqual(engine.phase, .playing)
-        XCTAssertGreaterThan(engine.hero.pos.x, 290.0)
+        XCTAssertGreaterThan(engine.hero.pos.x, 572.0)
+    }
+
+func testEveryStageLaddersLandOnGirdersInsideTheLandscapeField() {
+        for stage in StageKind.allCases {
+            let bp = StageBlueprint.blueprint(for: stage, round: 1)
+            for g in bp.girders {
+                XCTAssertGreaterThanOrEqual(g.minX, 0, "\(stage) girder \(g.id)")
+                XCTAssertLessThanOrEqual(g.maxX, ArenaSpec.width, "\(stage) girder \(g.id)")
+            }
+            for lad in bp.ladders {
+                let top = bp.girders.contains { $0.contains(x: lad.x, pad: 0) && abs($0.y(atX: lad.x) - lad.topY) < 1 }
+                let bot = bp.girders.contains { $0.contains(x: lad.x, pad: 0) && abs($0.y(atX: lad.x) - lad.botY) < 1 }
+                XCTAssertTrue(top && bot, "\(stage) ladder \(lad.id) at x \(lad.x) must join two girders")
+            }
+        }
+    }
+
+    func testHammersHangAJumpAboveTheirDeckClearOfLaddersAndAreReachedByJumping() {
+        for stage in StageKind.allCases {
+            let bp = StageBlueprint.blueprint(for: stage, round: 1)
+            for hammer in bp.hammers {
+                // The deck right under the hammer.
+                guard let deck = bp.girders.filter({ $0.contains(x: hammer.pos.x, pad: 0) && $0.y(atX: hammer.pos.x) > hammer.pos.y })
+                    .min(by: { $0.y(atX: hammer.pos.x) < $1.y(atX: hammer.pos.x) }) else {
+                    XCTFail("\(stage) hammer \(hammer.id) has no deck under it"); continue
+                }
+                let deckY = deck.y(atX: hammer.pos.x)
+                XCTAssertEqual(deckY - hammer.pos.y, 62, accuracy: 1, "\(stage) hammer \(hammer.id) height")
+                for lad in bp.ladders where abs(lad.botY - deckY) < 30 || abs(lad.topY - deckY) < 30 {
+                    if lad.topY < deckY - 1 { // rises from this deck
+                        XCTAssertGreaterThan(abs(lad.x - hammer.pos.x), 40, "\(stage) hammer \(hammer.id) is on ladder \(lad.id)")
+                    }
+                }
+
+                let (store, dir) = makeTempStore()
+                defer { try? FileManager.default.removeItem(at: dir) }
+                let engine = GameEngine(highScoreStore: store)
+                engine.loadStageForTesting(stage, round: 1)
+                engine.setHeroForTesting(pos: Vec2(hammer.pos.x, deckY))
+                for _ in 0..<20 { engine.update(dt: 1.0 / 60.0) }
+                XCTAssertFalse(engine.hero.isHoldingHammer, "\(stage) hammer \(hammer.id) should need a jump")
+                engine.update(dt: 1.0 / 60.0, input: PlayerInput(jumpPressed: true))
+                for _ in 0..<50 {
+                    engine.update(dt: 1.0 / 60.0)
+                    if engine.hero.isHoldingHammer { break }
+                }
+                XCTAssertTrue(engine.hero.isHoldingHammer, "\(stage) hammer \(hammer.id) should be reached by a jump")
+            }
+        }
     }
 }

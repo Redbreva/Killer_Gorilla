@@ -2,8 +2,8 @@ import CoreGraphics
 import Foundation
 
 /// Authentic 1981 Arcade / 1983 BBC Micro 8-bit pixel sprite set (`bbc_*`) for Killer Gorilla.
-/// All sprites are rendered with antialiasing disabled onto integer pixel grids so `BBC MICRO`
-/// and `ARCADE CRT` display crisp, faithful coin-op pixel art.
+/// All sprites are rendered with antialiasing disabled onto integer pixel grids so the `BBC MICRO`
+/// picture shows crisp, faithful coin-op pixel art.
 extension Art {
 
     static func drawPixelGrid(_ ctx: CGContext, rows: [String], palette: [Character: CGColor], pixelSize: CGFloat) {

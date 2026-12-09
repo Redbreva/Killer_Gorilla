@@ -17,13 +17,18 @@ enum Snapshot {
         audio.masterMuted = true
         let input = InputManager()
         let scene = GameScene(renderer: renderer, audio: audio, input: input)
-        let points = CGSize(width: 1440, height: 900)
-        let px = (w: 1920, h: 1200)
-        scene.debugSetView(points, pixelHeight: CGFloat(px.h))
+        // The BBC frame at 2x: a 2048 x 1536 picture over the 128-pixel strip.
+        let points = FrameLayout.logical
+        let px = (w: 2048, h: 1664)
+        let layout = FrameLayout.fit(points)
+        scene.debugSetView(layout.picture.size, pixelHeight: layout.picture.height * 2)
+        scene.stripRect = layout.strip
+        scene.hostViewSize = points
         let frame = FrameData()
 
         func shoot(_ name: String) {
             scene.buildFrame(frame)
+            frame.picturePx = layout.picturePixels(viewSize: points, targetWidth: px.w, targetHeight: px.h)
             let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: renderer.outputFormat, width: px.w, height: px.h, mipmapped: false)
             d.usage = [.renderTarget, .shaderRead]
             d.storageMode = .shared
@@ -45,11 +50,20 @@ enum Snapshot {
             print("wrote \(url.path)")
         }
 
-        // Title + Controls & High Scores
+        // The title page, its F5-F7 pages, and the BBC Micro title
         scene.debugAdvanceTitle(3)
         shoot("00_title")
-        scene.debugAdvanceTitle(8)
-        shoot("01_title_scores")
+        scene.pressKey(5)
+        shoot("07_high_scores")
+        scene.pressKey(6)
+        shoot("08_controls")
+        scene.pressKey(7)
+        shoot("09_scoring")
+        scene.displayMode = .micro
+        shoot("10_scoring_micro")
+        scene.pressKey(7)
+        shoot("10_title_micro")
+        scene.displayMode = .modern
 
         // 25M Girder Site in action (mid-climb / jump over approaching barrel)
         let e = scene.engine
@@ -82,13 +96,15 @@ enum Snapshot {
         scene.debugPump(input: PlayerInput(), seconds: 0.4)
         shoot("05_rivets")
 
-        // Display modes + Pause overlay
-        scene.displayMode = .crt
-        shoot("10_crt")
+        // The BBC Micro picture, and the pause screen
         scene.displayMode = .micro
         shoot("11_micro")
         scene.displayMode = .modern
         scene.debugPause()
         shoot("12_pause")
+        // F11 with a score that makes the table: the initials
+        e.addPointsForTesting(30_000)
+        scene.pressKey(11)
+        shoot("13_initials")
     }
 }

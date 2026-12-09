@@ -1,11 +1,12 @@
 import Foundation
 
 public enum ArenaSpec {
-    public static let width: Double = 720.0
+    /// A landscape field: 768 high, as wide as the 4:3 picture's 1024 x 700-point play area.
+    public static let width: Double = 768.0 * 1024.0 / 700.0
     public static let height: Double = 768.0
     public static let marginX: Double = 36.0
     public static let minX: Double = 52.0
-    public static let maxX: Double = 668.0
+    public static let maxX: Double = width - 52.0
     public static let girderThickness: Double = 14.0
 
     public static let gravity: Double = 760.0
@@ -96,25 +97,6 @@ public struct ColorRGBA: Equatable, Sendable {
 
     public static let black = ColorRGBA(r: 0, g: 0, b: 0, a: 1)
     public static let white = ColorRGBA(r: 1, g: 1, b: 1, a: 1)
-}
-
-public enum DisplayMode: Int, CaseIterable, Codable, Sendable {
-    case modernHD = 0
-    case neoArcadeCRT = 1
-    case ultraCrisp = 2
-
-    public var title: String {
-        switch self {
-        case .modernHD: return "Modern HD"
-        case .neoArcadeCRT: return "Neo-Arcade CRT"
-        case .ultraCrisp: return "Ultra Crisp"
-        }
-    }
-
-    public func next() -> DisplayMode {
-        let all = DisplayMode.allCases
-        return all[(rawValue + 1) % all.count]
-    }
 }
 
 public enum InputGlyphStyle: Int, Equatable, Sendable {
