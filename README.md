@@ -1,6 +1,6 @@
 # Killer Gorilla (macOS Native Edition) — v1.3
 
-A standalone native macOS arcade reimagining of the Acornsoft BBC Micro classic **Killer Gorilla** (*Donkey Kong* arcade), built in Swift with **AppKit**, **Metal**, **AVAudioEngine**, **GameController**, and **CoreHaptics** — with zero external dependencies.
+A standalone native macOS arcade reimagining of the Micro Power BBC Micro classic **Killer Gorilla** (*Donkey Kong* arcade), built in Swift with **AppKit**, **Metal**, **AVAudioEngine**, **GameController**, and **CoreHaptics** — with zero external dependencies.
 
 ## Gallery
 
