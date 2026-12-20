@@ -1,4 +1,5 @@
 import AppKit
+import BBCController
 import CoreHaptics
 import GameController
 import KillerGorillaCore
@@ -12,17 +13,7 @@ enum InputDevice {
 
 /// How the player plays besides the keyboard, chosen with F8: keyboard only (the default), or the mouse or a
 /// joystick / game controller as well. The keyboard always works.
-enum ControlMode: String {
-    case keys, mouse, joystick
-
-    var title: String {
-        switch self {
-        case .keys: return "KEYS"
-        case .mouse: return "MOUSE"
-        case .joystick: return "JOYSTICK"
-        }
-    }
-}
+typealias ControlMode = BBCControlMode
 
 /// Edge-triggered menu commands.
 struct MenuInput {
@@ -49,6 +40,9 @@ final class InputManager {
     private(set) var controllerEnabled = false
     private var mouseSteerActive = false
 
+    let controllerMonitor = BBCControllerMonitor()
+    var hasController: Bool { controllerMonitor.hasController }
+    var controllerBattery: BBCControllerBattery? { controllerMonitor.battery }
     private weak var controller: GCController?
     private var prevButtons: [String: Bool] = [:]
     private var haptics: CHHapticEngine?
@@ -67,8 +61,8 @@ final class InputManager {
     }
 
     private func pickController() {
-        let pads = GCController.controllers().filter { $0.extendedGamepad != nil }
-        let pick = GCController.current.flatMap { c in pads.contains(c) ? c : nil } ?? pads.first
+        controllerMonitor.refreshController()
+        let pick = controllerMonitor.controller
         if pick !== controller {
             controller = pick
             controllerName = pick?.vendorName
@@ -216,7 +210,7 @@ final class InputManager {
             }
         }
 
-        if controllerEnabled, let pad = controller?.extendedGamepad {
+        if controllerEnabled, let pad = controllerMonitor.extendedGamepad {
             func edge(_ key: String, _ now: Bool) -> Bool {
                 let was = prevButtons[key] ?? false
                 prevButtons[key] = now
@@ -251,7 +245,7 @@ final class InputManager {
     }
 
     func consumeControllerPauseEdge() -> Bool {
-        guard controllerEnabled, let pad = controller?.extendedGamepad else { return false }
+        guard controllerEnabled, let pad = controllerMonitor.extendedGamepad else { return false }
         let now = pad.buttonMenu.isPressed
         let was = prevButtons["gp_menu"] ?? false
         prevButtons["gp_menu"] = now
@@ -272,7 +266,7 @@ final class InputManager {
         m.back = wasPressed(K.esc)
         m.pause = wasPressed(K.esc) || wasPressed(K.p)
 
-        if controllerEnabled, let pad = controller?.extendedGamepad {
+        if controllerEnabled, let pad = controllerMonitor.extendedGamepad {
             func edge(_ key: String, _ now: Bool) -> Bool {
                 let was = prevButtons[key] ?? false
                 prevButtons[key] = now
@@ -320,7 +314,7 @@ final class InputManager {
     }
 
     func updateLightBar(isPlayerHit: Bool, isHammerActive: Bool, lowBonus: Bool, active: Bool) {
-        guard controllerEnabled, let light = controller?.light else { return }
+        guard controllerEnabled, let light = controllerMonitor.controller?.light else { return }
         let target: SIMD3<Float>
         if !active {
             target = SIMD3(0.25, 0.45, 0.9)
