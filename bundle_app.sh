@@ -75,6 +75,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <string>public.app-category.arcade-games</string>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <key>NSHumanReadableCopyright</key>
+    <string>Climb girders, dodge rolling barrels and rescue the captive in the Micro Power BBC Micro arcade classic.</string>
     <key>GCSupportedGameControllers</key>
     <array>
         <dict>
