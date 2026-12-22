@@ -27,20 +27,26 @@ enum IconRenderer {
         ctx.addPath(shape)
         ctx.clip()
 
-        // Nocturnal twilight construction skyline backdrop
-        Art.linear(ctx, shape, [Art.rgb(0.06, 0.07, 0.16), Art.rgb(0.14, 0.08, 0.14), Art.rgb(0.04, 0.03, 0.05)],
+        // Sunset construction skyline backdrop
+        Art.linear(ctx, shape, [Art.rgb(0.25, 0.25, 0.55), Art.rgb(0.66, 0.36, 0.52), Art.rgb(0.98, 0.62, 0.38)],
                    CGPoint(x: 0, y: S - inset), CGPoint(x: 0, y: inset), locations: [0, 0.55, 1])
 
         // Distant skyline silhouettes with warm lit windows
         var rng = SplitMix(seed: 25)
+        // A hazier row of towers further off
+        ctx.setFillColor(Art.rgb(0.52, 0.28, 0.44))
+        var far = SplitMix(seed: 7)
+        for fx in stride(from: inset - 30, to: S - inset, by: 54) {
+            ctx.fill(CGRect(x: fx, y: inset, width: 55, height: 250 + CGFloat(far.unit()) * 170))
+        }
         for bx in stride(from: inset, to: S - inset, by: 68) {
             let bh = 220 + CGFloat(rng.unit()) * 250
             let bRect = CGRect(x: bx, y: inset, width: 62, height: bh)
-            ctx.setFillColor(Art.rgb(0.05, 0.05, 0.09, 0.88))
+            ctx.setFillColor(Art.rgb(0.27, 0.17, 0.36, 0.92))
             ctx.fill(bRect)
             for wy in stride(from: inset + 24, to: inset + bh - 24, by: 22) {
                 for wx in stride(from: bx + 10, to: bx + 48, by: 16) where rng.unit() > 0.65 {
-                    ctx.setFillColor(Art.rgb(1.0, 0.75, 0.35, 0.35))
+                    ctx.setFillColor(Art.rgb(1.0, 0.84, 0.48, 0.75))
                     ctx.fill(CGRect(x: wx, y: wy, width: 7, height: 11))
                 }
             }
