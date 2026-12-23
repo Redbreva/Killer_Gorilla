@@ -1,6 +1,6 @@
 ---
 title: Killer Gorilla
-subtitle: macOS Native Edition — Version 1.4
+subtitle: macOS Native Edition — Version 1.5
 cover: ../02_girders.png
 cover_alt: Killer Gorilla 25M Girder Site in Hi-Res
 palette: 4E3524 8D6239 F2E9E0
@@ -81,7 +81,7 @@ The keyboard always works. When a DualSense or Xbox controller is connected, pre
 
 # Display, Audio & Saves
 
-- **Display Modes:** Press **F12** (or **⌘G**) at any time to switch between **Hi-Res** (3D CG characters, riveted trusses, nocturnal skyline, searchlights, HDR bloom, dynamic point lights) and **BBC Micro** (authentic 8-bit pixel sprites on a jet-black playfield with the BBC font and MODE 2 block title).
+- **Display Modes:** Press **F12** (or **⌘G**) at any time to switch between **Hi-Res** (3D CG characters, riveted trusses, nocturnal skyline, searchlights, HDR bloom, dynamic point lights) and **BBC Micro** (authentic 8-bit pixel sprites on a jet-black playfield with the BBC font and MODE 2 block title). The first time you play, the game starts in the BBC Micro picture; after that it starts in whichever you used last.
 - **Audio:** Real-time 48 kHz stereo synthesis combining warm low-pass filtered triangle and sine voices, polyBLEP leads, and LFSR-noise percussion through hall reverb.
 - **High Scores:** Top 8 scores with initials are saved automatically to `~/Library/Application Support/KillerGorilla/highscores.json`.
 

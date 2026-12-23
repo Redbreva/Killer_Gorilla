@@ -1,4 +1,4 @@
-# Killer Gorilla (macOS Native Edition) — v1.4
+# Killer Gorilla (macOS Native Edition) — v1.5
 
 A standalone native macOS arcade reimagining of the Micro Power BBC Micro classic **Killer Gorilla** (*Donkey Kong* arcade), built in Swift with **AppKit**, **Metal**, **AVAudioEngine**, **GameController**, and **CoreHaptics** — with zero external dependencies.
 
@@ -24,7 +24,8 @@ A standalone native macOS arcade reimagining of the Micro Power BBC Micro classi
 
 | Release | What | Files |
 |---|---|---|
-| **v1.4** | Controller pause and low-battery warning (this code) | `Killer-Gorilla-v1.4-macOS-arm64.dmg`, `Killer-Gorilla-v1.4-macOS-arm64.zip` |
+| **v1.5** | Remembered display (this code) | `Killer-Gorilla-v1.5-macOS-arm64.dmg`, `Killer-Gorilla-v1.5-macOS-arm64.zip` |
+| **v1.4** | Controller pause and low-battery warning | `Killer-Gorilla-v1.4-macOS-arm64.dmg`, `Killer-Gorilla-v1.4-macOS-arm64.zip` |
 | **v1.3** | The BBC frame and function-key strip | `Killer-Gorilla-v1.3-macOS-arm64.dmg`, `Killer-Gorilla-v1.3-macOS-arm64.zip` |
 | **v1.2** | Earlier release | `Killer-Gorilla-v1.2-macOS-arm64.dmg`, `Killer-Gorilla-v1.2-macOS-arm64.zip` |
 | **v1.1** | Earlier release | `Killer-Gorilla-v1.1-macOS-arm64.dmg`, `Killer-Gorilla-v1.1-macOS-arm64.zip` |
@@ -32,7 +33,13 @@ A standalone native macOS arcade reimagining of the Micro Power BBC Micro classi
 
 Both are on the [Releases](../../releases) page. The app is ad hoc signed, not notarised: the first time, right-click **Killer Gorilla.app** and choose **Open** (or allow it in **System Settings › Privacy & Security**).
 
-## What's New in v1.4
+## What's New in v1.5
+
+- **The game remembers your display**: it now starts in the BBC Micro picture the first time (it always started in Hi-Res), then in whichever you last chose with `F12`.
+
+The game is unchanged.
+
+## What Was New in v1.4
 
 - **Losing the controller pauses the game**, and the pause screen says when it has reconnected. `Space` or `F1` carries on with the keyboard.
 - **Low-battery warning** for the controller.
@@ -129,7 +136,7 @@ open ~/Developer/Builds/Killer_Gorilla/"Killer Gorilla.app"
 Make release packages (DMG, zip, checksums in `~/Developer/Builds/Killer_Gorilla/dist/`):
 
 ```zsh
-./package_release.sh 1.4
+./package_release.sh 1.5
 ```
 
 ### Render Screenshots & Icon
