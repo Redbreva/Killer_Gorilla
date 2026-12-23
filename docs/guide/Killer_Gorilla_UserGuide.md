@@ -1,6 +1,6 @@
 ---
 title: Killer Gorilla
-subtitle: macOS Native Edition — Version 1.3
+subtitle: macOS Native Edition — Version 1.4
 cover: ../02_girders.png
 cover_alt: Killer Gorilla 25M Girder Site in Hi-Res
 palette: 4E3524 8D6239 F2E9E0
@@ -62,6 +62,8 @@ The game fills a fixed **4:3 picture (1024 × 768)** above a strip of twelve red
 | F10 | **FULLSCRN:** toggle full screen (also **⌃⌘F**) |
 | F11 | **END GAME / TITLE:** end the current run and return to the title screen |
 | F12 | **HI-RES:** switch live between **2027 Hi-Res** and **BBC Micro** modes (also **G**) |
+
+\pagebreak
 
 # Controls & Game Controllers
 

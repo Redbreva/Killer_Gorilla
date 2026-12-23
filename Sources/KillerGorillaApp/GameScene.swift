@@ -304,7 +304,8 @@ final class GameScene {
     private func updatePaused() {
         audio.hammerOn = false
         let m = input.menu()
-        if m.pause || m.back || input.consumeControllerPauseEdge() { resume() }
+        // The drop-out screen offers Space for the keys
+        if m.pause || m.back || input.consumeControllerPauseEdge() || (controllerSession.pauseBanner == .disconnected && m.confirm) { resume() }
     }
 
     private func updateEntry() {
