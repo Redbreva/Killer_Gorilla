@@ -1,4 +1,4 @@
-# Killer Gorilla (macOS Native Edition) — v1.5
+# Killer Gorilla (macOS Native Edition) — v1.6
 
 A standalone native macOS arcade reimagining of the Micro Power BBC Micro classic **Killer Gorilla** (*Donkey Kong* arcade), built in Swift with **AppKit**, **Metal**, **AVAudioEngine**, **GameController**, and **CoreHaptics** — with zero external dependencies.
 
@@ -24,7 +24,8 @@ A standalone native macOS arcade reimagining of the Micro Power BBC Micro classi
 
 | Release | What | Files |
 |---|---|---|
-| **v1.5** | Remembered display (this code) | `Killer-Gorilla-v1.5-macOS-arm64.dmg`, `Killer-Gorilla-v1.5-macOS-arm64.zip` |
+| **v1.6** | Clearer title page and a clean start (this code) | `Killer-Gorilla-v1.6-macOS-arm64.dmg`, `Killer-Gorilla-v1.6-macOS-arm64.zip` |
+| **v1.5** | Remembered display | `Killer-Gorilla-v1.5-macOS-arm64.dmg`, `Killer-Gorilla-v1.5-macOS-arm64.zip` |
 | **v1.4** | Controller pause and low-battery warning | `Killer-Gorilla-v1.4-macOS-arm64.dmg`, `Killer-Gorilla-v1.4-macOS-arm64.zip` |
 | **v1.3** | The BBC frame and function-key strip | `Killer-Gorilla-v1.3-macOS-arm64.dmg`, `Killer-Gorilla-v1.3-macOS-arm64.zip` |
 | **v1.2** | Earlier release | `Killer-Gorilla-v1.2-macOS-arm64.dmg`, `Killer-Gorilla-v1.2-macOS-arm64.zip` |
@@ -33,7 +34,12 @@ A standalone native macOS arcade reimagining of the Micro Power BBC Micro classi
 
 Both are on the [Releases](../../releases) page. The app is ad hoc signed, not notarised: the first time, right-click **Killer Gorilla.app** and choose **Open** (or allow it in **System Settings › Privacy & Security**).
 
-## What's New in v1.5
+## What's New in v1.6
+
+- **A clearer Hi-Res title page**: the game behind the lettering is darker and a little out of focus.
+- **A clean start**: the key or button that starts a game is no longer also taken as your first move or shot in it.
+
+## What Was New in v1.5
 
 - **The game remembers your display**: it now starts in the BBC Micro picture the first time (it always started in Hi-Res), then in whichever you last chose with `F12`.
 
@@ -136,7 +142,7 @@ open ~/Developer/Builds/Killer_Gorilla/"Killer Gorilla.app"
 Make release packages (DMG, zip, checksums in `~/Developer/Builds/Killer_Gorilla/dist/`):
 
 ```zsh
-./package_release.sh 1.5
+./package_release.sh 1.6
 ```
 
 ### Render Screenshots & Icon

@@ -1,6 +1,6 @@
 ---
 title: Killer Gorilla
-subtitle: macOS Native Edition — Version 1.5
+subtitle: macOS Native Edition — Version 1.6
 cover: ../02_girders.png
 cover_alt: Killer Gorilla 25M Girder Site in Hi-Res
 palette: 4E3524 8D6239 F2E9E0
