@@ -1070,7 +1070,7 @@ final class GameScene {
             // and the damsel, on its own black so nothing shows between the letters.
             let width = min(Float(ArenaSpec.width) * scale * 0.9, 600 * s), p = min(13 * s, width / 111)
             ly = H - 44 * s - 6 * s - 5 * p
-            h.rect(x: W / 2 - 111 * p / 2 - 12 * s, y: ly - 5 * p, w: 111 * p + 24 * s, h: 10 * p, color: black)
+            TitlePanel.bbcTitle("KILLER GORILLA", into: &h, cx: W / 2, cy: ly, width: width, maxPixel: 13 * s, scale: s)
             BBCTitle.draw("KILLER GORILLA", into: &h, cx: W / 2, cy: ly, width: width, maxPixel: 13 * s, rows: [y, y, y, r, r, r, m, m])
             // The tagline goes in the gap between the second and third girders.
             tagY = H * 0.55
@@ -1083,18 +1083,18 @@ final class GameScene {
         // Each line of text on its own translucent black, so girders and ladders don't run through it.
         let tagStyle: FontStyle = isRetro ? .mono : .body
         let tag = "CLIMB THE STEEL.  SAVE THE TOWER."
-        backing(&h, cx: W / 2, y: tagY, w: h.textWidth(tag, size: 16 * s, style: tagStyle, tracking: 5 * s), size: 16 * s, s: s)
+        TitlePanel.line(into: &h, cx: W / 2, y: tagY, width: h.textWidth(tag, size: 16 * s, style: tagStyle, tracking: 5 * s), size: 16 * s, scale: s, style: panel)
         h.text(tag, x: W / 2, y: tagY, size: 16 * s, style: tagStyle, align: .center, color: color(1, 0.86, 0.62), tracking: 5 * s)
 
         let blink: Float = Int(time * 2) % 2 == 0 ? 1 : 0.55
         let press = "PRESS SPACE OR F1 TO PLAY", pressStyle: FontStyle = isRetro ? .mono : .display
-        backing(&h, cx: W / 2, y: H * 0.31, w: h.textWidth(press, size: 25 * s, style: pressStyle, tracking: 3 * s), size: 25 * s, s: s)
+        TitlePanel.line(into: &h, cx: W / 2, y: H * 0.31, width: h.textWidth(press, size: 25 * s, style: pressStyle, tracking: 3 * s), size: 25 * s, scale: s, style: panel)
         h.glowText(press, x: W / 2, y: H * 0.31, size: 25 * s, style: pressStyle, color: gold * blink,
                    glowStrength: isRetro ? 0 : 0.3, tracking: 3 * s)
         let top3 = engine.highScoreStore.entries.prefix(3)
         if !top3.isEmpty {
             let y0 = H * 0.23, y1 = H * 0.23 - Float(top3.count - 1) * 26 * s
-            h.rect(x: W / 2 - 134 * s, y: y1 - 12 * s, w: 268 * s, h: y0 - y1 + 36 * s, color: panel)
+            TitlePanel.rows(into: &h, cx: W / 2, first: y0, last: y1, width: 268 * s, scale: s, style: panel)
         }
         for (i, e) in top3.enumerated() {
             let y = H * 0.23 - Float(i) * 26 * s
@@ -1104,18 +1104,13 @@ final class GameScene {
             h.text("\(e.score)", x: W / 2 + 110 * s, y: y, size: 18 * s, style: .mono, align: .right, color: c)
         }
         let hint = "F5 HIGH SCORES   ·   F6 CONTROLS   ·   F7 SCORING"
-        backing(&h, cx: W / 2, y: H * 0.07, w: h.textWidth(hint, size: 14 * s, style: tagStyle, tracking: 1 * s), size: 14 * s, s: s)
+        TitlePanel.line(into: &h, cx: W / 2, y: H * 0.07, width: h.textWidth(hint, size: 14 * s, style: tagStyle, tracking: 1 * s), size: 14 * s, scale: s, style: panel)
         h.text(hint, x: W / 2, y: H * 0.07, size: 14 * s, style: tagStyle, align: .center, color: grey, tracking: 1 * s)
     }
 
     /// Behind title text: 70% black in Hi-Res; solid black in the BBC Micro picture, whose field is already
     /// black, so girders and ladders stop cleanly at the panel's edge.
-    private var panel: RGBA { isRetro ? RGBA(0, 0, 0, 1) : RGBA(0, 0, 0, 0.7) }
-
-    /// A black panel behind one line of text centred on cx, with a little padding.
-    private func backing(_ h: inout SpriteBatch, cx: Float, y: Float, w: Float, size: Float, s: Float) {
-        h.rect(x: cx - w / 2 - 14 * s, y: y - 0.45 * size - 4 * s, w: w + 28 * s, h: size * 1.45 + 8 * s, color: panel)
-    }
+    private var panel: TitlePanel.Style { .standard(bbc: isRetro) }
 
     private func pageHeading(_ title: String, into h: inout SpriteBatch, W: Float, H: Float) {
         let s = H / 768
