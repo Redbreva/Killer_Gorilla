@@ -165,12 +165,18 @@ Make release packages (DMG, zip, checksums in `~/Developer/Builds/Killer_Gorilla
 ~/Developer/Builds/Killer_Gorilla/.build/release/KillerGorillaApp --icon assets/AppIcon.png
 ```
 
+### In a browser
+
+`Web` builds the same game for a web browser, from the same source: see [Web/README.md](Web/README.md). It is not part of the
+Mac downloads, and the Mac app doesn't need it.
+
 ## Project Structure
 
 | Path | What |
 |---|---|
 | `Sources/KillerGorillaCore/` | The game: engine (`GameEngine.swift`), entities, the four stages (`StageLayouts.swift`), high scores |
 | `Sources/KillerGorillaApp/` | The Mac app: Metal renderer and shaders (`Renderer.swift`, `Shaders.swift`), art and sprite atlas, screens and effects, audio, input, app icon and `--snapshot`, the BBC frame and function-key strip (`BBCFrame.swift`) and the BBC Micro block title (`BBCTitle.swift`) |
+| `Web/` | The browser version: its own shaders and settings; the rest is shared, in BBCGameKit |
 | `Tests/KillerGorillaCoreTests/` | The tests |
 | `assets/` | The app icon |
 | `docs/` | The gallery pictures, and `guide/` (the user guide's source) |
