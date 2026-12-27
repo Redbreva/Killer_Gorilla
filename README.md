@@ -1,4 +1,4 @@
-# Killer Gorilla (macOS Native Edition) — v1.7
+# Killer Gorilla (macOS Native Edition) — v1.8
 
 A standalone native macOS arcade reimagining of the Micro Power BBC Micro classic **Killer Gorilla** (*Donkey Kong* arcade), built in Swift with **AppKit**, **Metal**, **AVAudioEngine**, **GameController**, and **CoreHaptics** — with zero external dependencies.
 
@@ -24,7 +24,8 @@ A standalone native macOS arcade reimagining of the Micro Power BBC Micro classi
 
 | Release | What | Files |
 |---|---|---|
-| **v1.7** | Original BBC stage layouts and ladders (this code) | `Killer-Gorilla-v1.7-macOS-arm64.dmg`, `Killer-Gorilla-v1.7-macOS-arm64.zip` |
+| **v1.8** | Controller pause button fixed (this code) | `Killer-Gorilla-v1.8-macOS-arm64.dmg`, `Killer-Gorilla-v1.8-macOS-arm64.zip` |
+| **v1.7** | Original BBC stage layouts and ladders | `Killer-Gorilla-v1.7-macOS-arm64.dmg`, `Killer-Gorilla-v1.7-macOS-arm64.zip` |
 | **v1.6** | Clearer title page and a clean start | `Killer-Gorilla-v1.6-macOS-arm64.dmg`, `Killer-Gorilla-v1.6-macOS-arm64.zip` |
 | **v1.5** | Remembered display | `Killer-Gorilla-v1.5-macOS-arm64.dmg`, `Killer-Gorilla-v1.5-macOS-arm64.zip` |
 | **v1.4** | Controller pause and low-battery warning | `Killer-Gorilla-v1.4-macOS-arm64.dmg`, `Killer-Gorilla-v1.4-macOS-arm64.zip` |
@@ -35,7 +36,11 @@ A standalone native macOS arcade reimagining of the Micro Power BBC Micro classi
 
 Both are on the [Releases](../../releases) page. The app is ad hoc signed, not notarised: the first time, right-click **Killer Gorilla.app** and choose **Open** (or allow it in **System Settings › Privacy & Security**).
 
-## What's New in v1.7
+## What's New in v1.8
+
+- **The controller's pause button works**: with JOYSTICK chosen on `F8`, pressing Options (or Menu) paused the game and resumed it at once, so it seemed to do nothing. Now it pauses, and a second press resumes.
+
+## What Was New in v1.7
 
 - **25M Girder Site matches the BBC Micro screen**: wider left/right girder overhangs, the damsel perch positioned slightly left of centre, the two tall non-playable ladders left of the perch, the wider two-stack barrel pile behind the gorilla, authentic 13 playable solid and broken ladder positions, both hammers moved to their original locations (lower-right above deck 1, upper-left above deck 4), and no purse pickup on 25M.
 - **50M Conveyor Foundry**: removed the two middle bypass ladders between floors 3 and 4 so the two outer retracting ladders are the true route up to the gorilla's conveyor, and added the parasol pickup alongside the purse and hat.
@@ -150,7 +155,7 @@ open ~/Developer/Builds/Killer_Gorilla/"Killer Gorilla.app"
 Make release packages (DMG, zip, checksums in `~/Developer/Builds/Killer_Gorilla/dist/`):
 
 ```zsh
-./package_release.sh 1.7
+./package_release.sh 1.8
 ```
 
 ### Render Screenshots & Icon
