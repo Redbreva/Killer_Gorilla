@@ -16,23 +16,27 @@ final class GameEngineTests: XCTestCase {
         let engine = GameEngine(highScoreStore: store)
         engine.loadStageForTesting(.girders, round: 1)
 
-        // Start on bottom sloped girder at x = 560 (broken ladder) -> cannot climb past gap
-        let yBroken = engine.blueprint.girders[0].y(atX: 560)
-        engine.setHeroForTesting(pos: Vec2(560, yBroken))
+        let bottomLadders = engine.blueprint.ladders.filter { abs($0.botY - engine.blueprint.girders[0].y(atX: $0.x)) < 1 }
+        let brokenLad = bottomLadders.first(where: { $0.isBroken })!
+        let solidLad = bottomLadders.first(where: { !$0.isBroken })!
+
+        // Start on bottom sloped girder at the broken ladder -> cannot climb past gap
+        let yBroken = engine.blueprint.girders[0].y(atX: brokenLad.x)
+        engine.setHeroForTesting(pos: Vec2(brokenLad.x, yBroken))
         for _ in 0..<80 {
             engine.update(dt: 1.0 / 60.0, input: PlayerInput(moveY: -1.0))
         }
-        XCTAssertGreaterThan(engine.hero.pos.y, engine.blueprint.girders[1].y(atX: 560) + 20.0)
+        XCTAssertGreaterThan(engine.hero.pos.y, engine.blueprint.girders[1].y(atX: brokenLad.x) + 20.0)
 
-        // Move to solid ladder at x = 940 -> climbs cleanly all the way up to Deck 1
-        let ySolid = engine.blueprint.girders[0].y(atX: 940)
-        engine.setHeroForTesting(pos: Vec2(940, ySolid))
+        // Move to solid ladder -> climbs cleanly all the way up to Deck 1
+        let ySolid = engine.blueprint.girders[0].y(atX: solidLad.x)
+        engine.setHeroForTesting(pos: Vec2(solidLad.x, ySolid))
         for _ in 0..<90 {
             engine.update(dt: 1.0 / 60.0, input: PlayerInput(moveY: -1.0))
         }
         XCTAssertFalse(engine.hero.onLadder)
         XCTAssertTrue(engine.hero.onGround)
-        XCTAssertEqual(engine.hero.pos.y, engine.blueprint.girders[1].y(atX: 940), accuracy: 1.5)
+        XCTAssertEqual(engine.hero.pos.y, engine.blueprint.girders[1].y(atX: solidLad.x), accuracy: 1.5)
     }
 
     func testJumpingOverRollingBarrelAwards100Points() {
@@ -226,8 +230,9 @@ final class GameEngineTests: XCTestCase {
         let engine = GameEngine(highScoreStore: store)
         engine.loadStageForTesting(.girders, round: 1)
 
-        let yBroken = engine.blueprint.girders[0].y(atX: 560)
-        engine.setHeroForTesting(pos: Vec2(560, yBroken))
+        let brokenLad = engine.blueprint.ladders.first(where: { $0.isBroken && abs($0.botY - engine.blueprint.girders[0].y(atX: $0.x)) < 1 })!
+        let yBroken = engine.blueprint.girders[0].y(atX: brokenLad.x)
+        engine.setHeroForTesting(pos: Vec2(brokenLad.x, yBroken))
 
         for _ in 0..<45 {
             engine.update(dt: 1.0 / 60.0, input: PlayerInput(moveY: -1.0))
@@ -251,7 +256,7 @@ final class GameEngineTests: XCTestCase {
         XCTAssertFalse(engine.hero.onLadder)
         XCTAssertTrue(engine.hero.onGround)
         XCTAssertEqual(engine.phase, .playing)
-        XCTAssertGreaterThan(engine.hero.pos.x, 572.0)
+        XCTAssertGreaterThan(engine.hero.pos.x, brokenLad.x + 12.0)
     }
 
 func testEveryStageLaddersLandOnGirdersInsideTheLandscapeField() {

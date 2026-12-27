@@ -1,4 +1,4 @@
-# Killer Gorilla (macOS Native Edition) — v1.6
+# Killer Gorilla (macOS Native Edition) — v1.7
 
 A standalone native macOS arcade reimagining of the Micro Power BBC Micro classic **Killer Gorilla** (*Donkey Kong* arcade), built in Swift with **AppKit**, **Metal**, **AVAudioEngine**, **GameController**, and **CoreHaptics** — with zero external dependencies.
 
@@ -24,7 +24,8 @@ A standalone native macOS arcade reimagining of the Micro Power BBC Micro classi
 
 | Release | What | Files |
 |---|---|---|
-| **v1.6** | Clearer title page and a clean start (this code) | `Killer-Gorilla-v1.6-macOS-arm64.dmg`, `Killer-Gorilla-v1.6-macOS-arm64.zip` |
+| **v1.7** | Original BBC stage layouts and ladders (this code) | `Killer-Gorilla-v1.7-macOS-arm64.dmg`, `Killer-Gorilla-v1.7-macOS-arm64.zip` |
+| **v1.6** | Clearer title page and a clean start | `Killer-Gorilla-v1.6-macOS-arm64.dmg`, `Killer-Gorilla-v1.6-macOS-arm64.zip` |
 | **v1.5** | Remembered display | `Killer-Gorilla-v1.5-macOS-arm64.dmg`, `Killer-Gorilla-v1.5-macOS-arm64.zip` |
 | **v1.4** | Controller pause and low-battery warning | `Killer-Gorilla-v1.4-macOS-arm64.dmg`, `Killer-Gorilla-v1.4-macOS-arm64.zip` |
 | **v1.3** | The BBC frame and function-key strip | `Killer-Gorilla-v1.3-macOS-arm64.dmg`, `Killer-Gorilla-v1.3-macOS-arm64.zip` |
@@ -34,7 +35,14 @@ A standalone native macOS arcade reimagining of the Micro Power BBC Micro classi
 
 Both are on the [Releases](../../releases) page. The app is ad hoc signed, not notarised: the first time, right-click **Killer Gorilla.app** and choose **Open** (or allow it in **System Settings › Privacy & Security**).
 
-## What's New in v1.6
+## What's New in v1.7
+
+- **25M Girder Site matches the BBC Micro screen**: wider left/right girder overhangs, the damsel perch positioned slightly left of centre, the two tall non-playable ladders left of the perch, the wider two-stack barrel pile behind the gorilla, authentic 13 playable solid and broken ladder positions, both hammers moved to their original locations (lower-right above deck 1, upper-left above deck 4), and no purse pickup on 25M.
+- **50M Conveyor Foundry**: removed the two middle bypass ladders between floors 3 and 4 so the two outer retracting ladders are the true route up to the gorilla's conveyor, and added the parasol pickup alongside the purse and hat.
+- **100M Rivet Summit**: symmetric ladder pyramid around the centre line, lower hammer shifted clear of the centre ladder, and the hat pickup added to complete the bonus trio.
+- **Refreshed gallery screenshots and user guide** reflecting all updated stage layouts.
+
+## What Was New in v1.6
 
 - **A clearer Hi-Res title page**: the game behind the lettering is darker and a little out of focus.
 - **A clean start**: the key or button that starts a game is no longer also taken as your first move or shot in it.
@@ -142,7 +150,7 @@ open ~/Developer/Builds/Killer_Gorilla/"Killer Gorilla.app"
 Make release packages (DMG, zip, checksums in `~/Developer/Builds/Killer_Gorilla/dist/`):
 
 ```zsh
-./package_release.sh 1.6
+./package_release.sh 1.7
 ```
 
 ### Render Screenshots & Icon

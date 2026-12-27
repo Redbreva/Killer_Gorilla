@@ -1,6 +1,6 @@
 ---
 title: Killer Gorilla
-subtitle: macOS Native Edition — Version 1.6
+subtitle: macOS Native Edition — Version 1.7
 cover: ../02_girders.png
 cover_alt: Killer Gorilla 25M Girder Site in Hi-Res
 palette: 4E3524 8D6239 F2E9E0
@@ -26,10 +26,10 @@ This native macOS edition brings all four stages into the collection's standard 
 # How to Play
 
 - **Goal:** Ascend all four stages cycling across endless rounds to reach Pauline and collapse the gorilla's tower.
-  - **25M Girder Site:** Sloped steel I-beams, solid and broken ladders, rolling oak barrels, blue plasma barrels igniting the Oil Drum into patrolling fireballs, and two sledgehammer power-ups hanging at jump height.
-  - **50M Conveyor Foundry:** Reversing conveyor belts carrying both Hero and cement/pie tubs past a central furnace and rhythmically retracting ladders.
+  - **25M Girder Site:** BBC-faithful sloped girders with side overhangs, twin tall ladders beside the damsel perch, wide barrel stack, solid and broken ladders, rolling oak & blue plasma barrels, Oil Drum fireballs, and two jump-height hammers.
+  - **50M Conveyor Foundry:** Reversing conveyor belts carrying both Hero and cement/pie tubs past a central furnace, outer retracting ladders, and all three bonus items (*Purse*, *Parasol*, *Hat*).
   - **75M Elevator Tower:** Cable-driven vertical elevators across open skyscraper shafts, bouncing springs arching overhead, and bonus items (*Purse*, *Parasol*, *Hat*).
-  - **100M Rivet Summit:** Pop all **8 Golden Rivets** across four tower decks to collapse the summit and rescue Pauline.
+  - **100M Rivet Summit:** Symmetric ladder pyramid, **8 Golden Rivets**, two hammers, and all three bonus items — pop every rivet to collapse the summit and rescue Pauline.
 - **Scoring:** Leap a barrel **+100** · Smash a barrel **+300** · Smash a fireball or pie tub **+500** · Pop a rivet **+100** · Bonus collectibles **300–800**, plus remaining stage bonus when you reach the top.
 - **Extra Lives:** Awarded at **7,000 points**, then every **20,000 points**.
 

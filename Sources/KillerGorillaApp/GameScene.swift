@@ -734,6 +734,12 @@ final class GameScene {
                 drawLadderSpan(into: &b, x: x, botY: botY, topY: topY, tint: ladTint, pfx: pfx)
             }
         }
+        for lad in bp.decorativeLadders {
+            let x = Float(lad.x)
+            let topY = Float(ArenaSpec.height - lad.topY)
+            let botY = Float(ArenaSpec.height - lad.botY)
+            drawLadderSpan(into: &b, x: x, botY: botY, topY: topY, tint: ladTint, pfx: pfx)
+        }
 
         // 4. Golden Rivets
         for r in engine.rivets where !r.isRemoved {
@@ -767,8 +773,12 @@ final class GameScene {
         }
 
         if engine.currentStage == .girders {
-            let stackPos = w(bp.gorillaPos - Vec2(62, 0))
-            b.sprite(pfx + "barrelStack", x: stackPos.x, y: stackPos.y + 22, w: 46, h: 46)
+            let s0x = 68.0
+            let s1x = 114.0
+            let s0 = w(Vec2(s0x, bp.girders[5].y(atX: s0x)))
+            let s1 = w(Vec2(s1x, bp.girders[5].y(atX: s1x)))
+            b.sprite(pfx + "barrelStack", x: s0.x, y: s0.y + 22, w: 46, h: 46)
+            b.sprite(pfx + "barrelStack", x: s1.x, y: s1.y + 22, w: 46, h: 46)
         }
 
         // 6. Hammers & Bonus Pickups

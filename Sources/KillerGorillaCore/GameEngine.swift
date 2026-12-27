@@ -402,7 +402,8 @@ public final class GameEngine {
             barrels.append(Barrel(id: id, kind: isTitleAttract ? .normal : .blueFlaming, state: .rolling(dir: 1), pos: Vec2(bp.gorillaPos.x + 28, bp.gorillaPos.y - 12), vel: Vec2(125, 0)))
             if isTitleAttract {
                 isOilDrumLit = true
-                fireballs.append(Fireball(id: allocateEntityId(), pos: Vec2(180, bp.girders[2].y(atX: 180)), dirX: 1))
+                let fx = bp.girders[2].minX + 60
+                fireballs.append(Fireball(id: allocateEntityId(), pos: Vec2(fx, bp.girders[2].y(atX: fx)), dirX: 1))
             }
         } else if stage == .rivets {
             gorilla.state = .beatingChest(timer: 1.5)
@@ -857,7 +858,7 @@ public final class GameEngine {
 
                 // Check ladder drop opportunity
                 var dropped = false
-                for lad in blueprint.ladders where lad.id != 13 { // don't drop from Pauline ladder
+                for lad in blueprint.ladders where !lad.isGoal { // don't drop from Pauline ladder
                     if abs(nextX - lad.x) < 3.6 && abs(barrels[idx].pos.y - lad.topY) < 9.0 {
                         let threshold = barrels[idx].kind == .blueFlaming ? 0.42 : 0.25
                         if Double.random(in: 0...1) < threshold {
@@ -1011,7 +1012,7 @@ public final class GameEngine {
             // Decide whether to climb an adjacent solid ladder toward Hero
             if fireballs[idx].decisionCooldown <= 0 {
                 fireballs[idx].decisionCooldown = Double.random(in: 0.45...1.1)
-                for lad in blueprint.ladders where !lad.isBroken && lad.id != 13 {
+                for lad in blueprint.ladders where !lad.isBroken && !lad.isGoal {
                     if case .retractable = lad.kind, retractExtension < 0.72 { continue }
                     if abs(fireballs[idx].pos.x - lad.x) < 10.0 {
                         if abs(fireballs[idx].pos.y - lad.botY) < 8.0 && hero.pos.y < fireballs[idx].pos.y - 24 {

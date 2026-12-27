@@ -44,10 +44,32 @@ public struct LadderDef: Equatable, Sendable {
     public let topY: Double
     public let botY: Double
     public let kind: LadderKind
+    public let isGoal: Bool
+
+    public init(id: Int, x: Double, topY: Double, botY: Double, kind: LadderKind, isGoal: Bool = false) {
+        self.id = id
+        self.x = x
+        self.topY = topY
+        self.botY = botY
+        self.kind = kind
+        self.isGoal = isGoal
+    }
 
     public var isBroken: Bool {
         if case .broken = kind { return true }
         return false
+    }
+}
+
+public struct DecorativeLadderDef: Equatable, Sendable {
+    public let x: Double
+    public let topY: Double
+    public let botY: Double
+
+    public init(x: Double, topY: Double, botY: Double) {
+        self.x = x
+        self.topY = topY
+        self.botY = botY
     }
 }
 
@@ -179,6 +201,8 @@ public struct StageBlueprint: Sendable {
     public let startingBonus: Int
     /// 75M: where the springs' top beam ends and they plunge down the shaft.
     public var springShaftX: Double = 0
+    /// Non-playable structural ladders (e.g. the tall pair left of the damsel perch on 25M).
+    public var decorativeLadders: [DecorativeLadderDef] = []
 
     public static func blueprint(for stage: StageKind, round: Int) -> StageBlueprint {
         let pal = StagePalette.palette(for: stage)
@@ -188,47 +212,59 @@ public struct StageBlueprint: Sendable {
         let right = ArenaSpec.width - 36
         switch stage {
         case .girders:
-            // Six sloping decks zig-zagging down to the oil drum, a short perch at the top.
+            // Classic BBC Micro Killer Gorilla 25M layout:
+            // Six zig-zag sloped girders with wide left/right overhangs, the damsel perch near the middle,
+            // two tall decorative ladders left of the perch, and authentic broken/solid ladder positions.
             let g: [GirderSegment] = [
-                GirderSegment(id: 0, x0: 36, y0: 690, x1: right, y1: 668, kind: .steel),
-                GirderSegment(id: 1, x0: 36, y0: 560, x1: 1000, y1: 592, kind: .steel),
-                GirderSegment(id: 2, x0: 124, y0: 494, x1: right, y1: 462, kind: .steel),
-                GirderSegment(id: 3, x0: 36, y0: 364, x1: 1000, y1: 396, kind: .steel),
-                GirderSegment(id: 4, x0: 124, y0: 298, x1: right, y1: 266, kind: .steel),
-                GirderSegment(id: 5, x0: 36, y0: 196, x1: 960, y1: 206, kind: .steel),
-                GirderSegment(id: 6, x0: 460, y0: 132, x1: 660, y1: 132, kind: .steel) // Damsel Goal Perch
+                GirderSegment(id: 0, x0: 36,  y0: 690, x1: right, y1: 668, kind: .steel),
+                GirderSegment(id: 1, x0: 36,  y0: 560, x1: 910,   y1: 592, kind: .steel),
+                GirderSegment(id: 2, x0: 210, y0: 494, x1: right, y1: 462, kind: .steel),
+                GirderSegment(id: 3, x0: 36,  y0: 364, x1: 910,   y1: 396, kind: .steel),
+                GirderSegment(id: 4, x0: 210, y0: 298, x1: right, y1: 266, kind: .steel),
+                GirderSegment(id: 5, x0: 36,  y0: 196, x1: 910,   y1: 206, kind: .steel),
+                GirderSegment(id: 6, x0: 450, y0: 132, x1: 650,   y1: 132, kind: .steel) // Damsel Goal Perch
             ]
-            func lad(_ id: Int, _ upperIdx: Int, _ lowerIdx: Int, _ x: Double, broken: Bool = false) -> LadderDef {
+            func lad(_ id: Int, _ upperIdx: Int, _ lowerIdx: Int, _ x: Double, broken: Bool = false, isGoal: Bool = false) -> LadderDef {
                 let top = g[upperIdx].y(atX: x)
                 let bot = g[lowerIdx].y(atX: x)
                 if broken {
                     let mid = (top + bot) * 0.5
-                    return LadderDef(id: id, x: x, topY: top, botY: bot, kind: .broken(gapTopY: mid - 14, gapBotY: mid + 14))
+                    return LadderDef(id: id, x: x, topY: top, botY: bot, kind: .broken(gapTopY: mid - 14, gapBotY: mid + 14), isGoal: isGoal)
                 }
-                return LadderDef(id: id, x: x, topY: top, botY: bot, kind: .solid)
+                return LadderDef(id: id, x: x, topY: top, botY: bot, kind: .solid, isGoal: isGoal)
             }
             let l: [LadderDef] = [
-                lad(0, 1, 0, 940),
-                lad(1, 1, 0, 560, broken: true),
-                lad(2, 1, 0, 250),
-                lad(3, 2, 1, 180),
-                lad(4, 2, 1, 470),
-                lad(5, 2, 1, 760, broken: true),
-                lad(6, 3, 2, 920),
-                lad(7, 3, 2, 640, broken: true),
-                lad(8, 3, 2, 300),
-                lad(9, 4, 3, 200),
-                lad(10, 4, 3, 690, broken: true),
+                // Deck 0 -> 1: broken center-left, solid far right
+                lad(0, 1, 0, 410, broken: true),
+                lad(1, 1, 0, 860),
+                // Deck 1 -> 2: solid left edge, solid center
+                lad(2, 2, 1, 250),
+                lad(3, 2, 1, 520),
+                // Deck 2 -> 3: broken left-center, solid center-right, solid far right
+                lad(4, 3, 2, 360, broken: true),
+                lad(5, 3, 2, 620),
+                lad(6, 3, 2, 860),
+                // Deck 3 -> 4: solid left edge, solid left-center, broken right-center
+                lad(7, 4, 3, 250),
+                lad(8, 4, 3, 410),
+                lad(9, 4, 3, 750, broken: true),
+                // Deck 4 -> 5: broken center, solid far right
+                lad(10, 5, 4, 530, broken: true),
                 lad(11, 5, 4, 860),
-                lad(12, 5, 4, 430, broken: true),
-                lad(13, 6, 5, 600) // Goal ladder up to the damsel
+                // Deck 5 -> 6: goal ladder up to damsel perch
+                lad(12, 6, 5, 620, isGoal: true)
             ]
-            // Hammers hang a jump above their deck, clear of the ladders that rise from it.
+            // Two tall unused ladders rising from Deck 5 to the top of the playfield, left of the damsel perch.
+            let decorLadders: [DecorativeLadderDef] = [
+                DecorativeLadderDef(x: 300, topY: 0, botY: g[5].y(atX: 300)),
+                DecorativeLadderDef(x: 410, topY: 0, botY: g[5].y(atX: 410))
+            ]
+            // Hammers hang a jump above their deck: lower-right on Deck 1, upper-left on Deck 4.
             let h = [
-                HammerDef(id: 0, pos: Vec2(620, g[1].y(atX: 620) - 62)),
-                HammerDef(id: 1, pos: Vec2(820, g[3].y(atX: 820) - 62))
+                HammerDef(id: 0, pos: Vec2(700, g[1].y(atX: 700) - 62)),
+                HammerDef(id: 1, pos: Vec2(245, g[4].y(atX: 245) - 62))
             ]
-            return StageBlueprint(
+            var bp = StageBlueprint(
                 stage: .girders,
                 round: round,
                 palette: pal,
@@ -237,14 +273,16 @@ public struct StageBlueprint: Sendable {
                 elevators: [],
                 rivets: [],
                 hammers: h,
-                bonusItems: [BonusItemDef(id: 0, kind: .purse, pos: Vec2(340, g[2].y(atX: 340) - 14))],
-                heroSpawn: Vec2(170, g[0].y(atX: 170)),
-                gorillaPos: Vec2(124, g[5].y(atX: 124)),
+                bonusItems: [],
+                heroSpawn: Vec2(160, g[0].y(atX: 160)),
+                gorillaPos: Vec2(204, g[5].y(atX: 204)),
                 damselPos: Vec2(520, g[6].y(atX: 520)),
-                oilDrumPos: Vec2(80, g[0].y(atX: 80)),
+                oilDrumPos: Vec2(86, g[0].y(atX: 86)),
                 goalMinY: 136,
                 startingBonus: bonus
             )
+            bp.decorativeLadders = decorLadders
+            return bp
 
         case .pieFactory:
             let mid = ArenaSpec.width / 2
@@ -270,9 +308,7 @@ public struct StageBlueprint: Sendable {
                 LadderDef(id: 6, x: 1000, topY: 368, botY: 472, kind: .solid),
                 LadderDef(id: 7, x: 100, topY: 254, botY: 368, kind: .retractable),
                 LadderDef(id: 8, x: 1020, topY: 254, botY: 368, kind: .retractable),
-                LadderDef(id: 9, x: 380, topY: 254, botY: 368, kind: .solid),
-                LadderDef(id: 10, x: 740, topY: 254, botY: 368, kind: .solid),
-                LadderDef(id: 11, x: 600, topY: 146, botY: 254, kind: .solid)
+                LadderDef(id: 9, x: 600, topY: 146, botY: 254, kind: .solid, isGoal: true)
             ]
             let h = [
                 HammerDef(id: 0, pos: Vec2(660, 472 - 62)),
@@ -280,7 +316,8 @@ public struct StageBlueprint: Sendable {
             ]
             let items = [
                 BonusItemDef(id: 0, kind: .purse, pos: Vec2(930, 458)),
-                BonusItemDef(id: 1, kind: .hat, pos: Vec2(200, 458))
+                BonusItemDef(id: 1, kind: .parasol, pos: Vec2(480, 458)),
+                BonusItemDef(id: 2, kind: .hat, pos: Vec2(200, 458))
             ]
             return StageBlueprint(
                 stage: .pieFactory,
@@ -322,7 +359,7 @@ public struct StageBlueprint: Sendable {
                 LadderDef(id: 4, x: 720,  topY: 516, botY: 650, kind: .solid),
                 LadderDef(id: 5, x: 1020, topY: 386, botY: 516, kind: .solid),
                 LadderDef(id: 6, x: 840,  topY: 256, botY: 386, kind: .solid),
-                LadderDef(id: 7, x: 840,  topY: 146, botY: 256, kind: .solid)
+                LadderDef(id: 7, x: 840,  topY: 146, botY: 256, kind: .solid, isGoal: true)
             ]
             let elevs: [ElevatorDef] = [
                 ElevatorDef(x: 330, width: 64, minY: 274, maxY: 676, speed: 68, dir: -1, initialPhases: [0.18, 0.68]),
@@ -366,15 +403,16 @@ public struct StageBlueprint: Sendable {
                 LadderDef(id: 0, x: 150, topY: 572, botY: 682, kind: .solid),
                 LadderDef(id: 1, x: 562, topY: 572, botY: 682, kind: .solid),
                 LadderDef(id: 2, x: 974, topY: 572, botY: 682, kind: .solid),
-                LadderDef(id: 3, x: 200, topY: 462, botY: 572, kind: .solid),
-                LadderDef(id: 4, x: 680, topY: 462, botY: 572, kind: .solid),
-                LadderDef(id: 5, x: 900, topY: 462, botY: 572, kind: .solid),
-                LadderDef(id: 6, x: 230, topY: 352, botY: 462, kind: .solid),
-                LadderDef(id: 7, x: 480, topY: 352, botY: 462, kind: .solid),
-                LadderDef(id: 8, x: 870, topY: 352, botY: 462, kind: .solid),
-                LadderDef(id: 9, x: 260, topY: 242, botY: 352, kind: .solid),
-                LadderDef(id: 10, x: 860, topY: 242, botY: 352, kind: .solid),
-                LadderDef(id: 11, x: 840, topY: 146, botY: 242, kind: .solid)
+                LadderDef(id: 3, x: 194, topY: 462, botY: 572, kind: .solid),
+                LadderDef(id: 4, x: 450, topY: 462, botY: 572, kind: .solid),
+                LadderDef(id: 5, x: 674, topY: 462, botY: 572, kind: .solid),
+                LadderDef(id: 6, x: 930, topY: 462, botY: 572, kind: .solid),
+                LadderDef(id: 7, x: 238, topY: 352, botY: 462, kind: .solid),
+                LadderDef(id: 8, x: 562, topY: 352, botY: 462, kind: .solid),
+                LadderDef(id: 9, x: 886, topY: 352, botY: 462, kind: .solid),
+                LadderDef(id: 10, x: 274, topY: 242, botY: 352, kind: .solid),
+                LadderDef(id: 11, x: 850, topY: 242, botY: 352, kind: .solid),
+                LadderDef(id: 12, x: 840, topY: 146, botY: 242, kind: .solid, isGoal: true)
             ]
             let rx0 = 340.0, rx1 = 784.0
             let rivets = [
@@ -388,12 +426,13 @@ public struct StageBlueprint: Sendable {
                 RivetDef(id: 7, girderId: 4, x: rx1, y: 242)
             ]
             let h = [
-                HammerDef(id: 0, pos: Vec2(562, 462 - 62)),
+                HammerDef(id: 0, pos: Vec2(704, 462 - 62)),
                 HammerDef(id: 1, pos: Vec2(420, 352 - 62))
             ]
             let items = [
                 BonusItemDef(id: 0, kind: .purse, pos: Vec2(620, 558)),
-                BonusItemDef(id: 1, kind: .parasol, pos: Vec2(640, 338))
+                BonusItemDef(id: 1, kind: .hat, pos: Vec2(820, 668)),
+                BonusItemDef(id: 2, kind: .parasol, pos: Vec2(640, 338))
             ]
             return StageBlueprint(
                 stage: .rivets,
